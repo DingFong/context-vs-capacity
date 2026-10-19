@@ -12,6 +12,8 @@ A coding agent that fixes a GitHub issue spends compute in two places: **finding
 - **Stage 1 — is the context right?** Precision/recall against human-annotated gold context (ContextBench, 313 SWE-bench Verified tasks). Cheap; carries the statistics.
 - **Stage 2 — does it get fixed, and at what cost?** The agent edits the repo; the official SWE-bench harness scores it; we log GPU-seconds, tokens and steps (50-task subset).
 
+**Data.** 313 SWE-bench Verified tasks that ContextBench annotated with gold context; Stage 2 uses 50 of them, picked in proportion to each repository. Stage 1 is cheap enough to run on all 313, while Stage 2 runs a GPU agent per task, so it gets a subset. The subset comes from inside the 313 so every Stage 2 result can be traced to its Stage 1 score (did it fail to *find* or fail to *fix*?). How it is built, why it is representative, and its limits: [`docs/data.md`](docs/data.md).
+
 Full design: [`docs/specs/2026-10-17-context-vs-capacity-design.md`](docs/specs/2026-10-17-context-vs-capacity-design.md). Why we chose what we chose: [`docs/decisions/`](docs/decisions/).
 
 ## Status (Oct 19)
