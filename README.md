@@ -28,11 +28,11 @@ Tasks live on the **[project board](https://github.com/users/DingFong/projects/1
 
 | Who | Owns (proposal) | Midpoint tasks |
 |---|---|---|
-| Ting-Feng Huang | Environment, common interface, CodeScout | T0 access, T1–T4 core (done), T5 G1, T9 CodeScout, T13–T14 G2/G3, T15 `oracle-loc` |
-| Byeolah Kwon | Tool-driven baseline | T5 G1 (with Ting-Feng), T6 BM25*, T11 trajectory spans*, T12 cost*, T15 `tool` runs |
+| Ting-Feng Huang | Environment, common interface, CodeScout | T1–T4 core (done), T9 CodeScout, T13–T14 G2/G3, T15 `oracle-loc` |
+| Byeolah Kwon | Tool-driven baseline | **T5 G1 joint session (drives)**, T6 BM25*, T11 trajectory spans*, T12 cost*, T15 `tool` runs |
 | Siri Du | Semantic retrieval, map of the field | T7 semantic retrieval, **T16 taxonomy + literature table (lead)** |
 | ChunYi (Victor) Tsai | Structural retrieval (RepoMap) | T8 RepoMap, T10 Stage 1 runner + Insomnia job* |
-| Everyone | Reading, analysis, writing | Paper reading split **by Oct 21**, T17 midpoint report |
+| Everyone | Reading, analysis, writing | **T0 own access** (Insomnia login, GCP course credit?), **T5 G1 joint session this week**, paper reading split **by Oct 21**, T17 midpoint report |
 
 \* suggested in the plan; confirm or swap on the board.
 

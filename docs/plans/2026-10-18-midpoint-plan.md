@@ -57,14 +57,14 @@ Roles follow the proposal, rebalanced so that Ting-Feng is not the only person o
 
 | Week | Ting-Feng | Byeolah | Siri | Victor |
 |---|---|---|---|---|
-| Oct 19–25 | T0 access. **T1, T2, T4 shared interface by Wed Oct 21.** T3 scoring. T5 G1 (lead) | T5 G1 (runs it with Ting-Feng). T6 BM25 | T7 semantic. T16 reading split | T8 RepoMap |
+| Oct 19–25 | T1–T4 shared core (done). T0 own access. T5 G1 joint session (joins if possible) | T0 own access. **T5 G1 joint session (drives)**. T6 BM25 | T0 own access. T5 G1 session. T7 semantic. T16 reading split | T0 own access. T5 G1 session. T8 RepoMap |
 | Oct 26–Nov 1 | T9 CodeScout. **T13 G2** | T11 trajectory spans. T12 cost | T7 finish. T16 taxonomy | T8 finish. **T10 runner and Insomnia job** |
 | Nov 2–8 | **T14 G3**. T15 (`oracle-loc`) | T15 (`tool`) | T16 literature table. T17 report | T17 report |
 | **Nov 9** | Midpoint report (T17), all members | | | |
 
 ---
 
-### Task 0: Access and accounts — Ting-Feng, Oct 19
+### Task 0: Access and accounts — everyone (own accounts; quota by whoever has GCP credit, decision 0005), Oct 19–25
 
 - [ ] **Step 1:** Request GCP quotas: `GPUS_ALL_REGIONS` = 1, `NVIDIA_A100_80GB_GPUS` = 1 in `us-central1` and `us-east5`, and one L4. The project must be on the course-credit billing account. Create a GCS bucket for `runs/`.
   Verify: `gcloud compute regions describe us-central1 --format=json | grep -A2 A100_80GB` shows `"limit": 1.0`.
@@ -171,7 +171,7 @@ Each method is `python -m cvc.methods.<name> --pool data/pool.jsonl --repos-dir 
 - [ ] Write the tests first. Each of these raises: a missing `spans`; `start_line > end_line`; `start_line < 1`; negative `latency_s`. A line without `content` passes.
 - [ ] Implement it and run `uv run pytest tests/test_contract.py -v` (expected: PASS). Commit with explicit `git add`, update PROGRESS, and tell the team the shared interface is ready.
 
-### Task 5: Gate G1, harness spike — Ting-Feng + Byeolah, timebox 3 working days
+### Task 5: Gate G1, harness spike — joint session, Byeolah drives (decision 0005), timebox 3 working days
 
 **Files:**
 - Create: `infra/RUNBOOK.md` (exact commands, as they were run), `src/cvc/predictions.py`, `reports/g1.md`
