@@ -49,6 +49,22 @@ uv run pytest -m network       # also downloads ContextBench + tokenizers from H
 
 `data/pool.jsonl` (313 tasks) and `data/subset50.jsonl` (Stage 2 subset) are committed; the dataset is pinned to a fixed Hugging Face revision, so everyone sees the same tasks. Methods only ever read these issue files; gold context is used by scoring alone.
 
+## Pipeline
+
+```mermaid
+flowchart TD
+  A["<b>Task pool</b> · tasks.py<br/>issue text + repo at the base commit<br/>(gold context kept separately)"] --> B["<b>Context method</b> · yours, cvc.methods.NAME<br/>ranked, unbounded line ranges, best first"]
+  B --> C["<b>Contract check</b> · contract.py<br/>repo-relative paths, valid line numbers"]
+  C --> D["<b>Pack to 8,192 tokens</b> · bundle.py<br/>each line once at its best rank, text re-read from source, cut to fit"]
+  D --> E["<b>Stage 1 scoring</b> · stage1.py<br/>precision / recall / useful-per-token vs gold"]
+  D --> F["<b>Stage 2</b> · bundle goes into the solver's prompt<br/>(wired in after gate G1)"]
+  F --> G["<b>Prediction check</b> · predictions.py"]
+  G --> H["<b>Official SWE-bench harness</b><br/>resolved or not"]
+  P[("gold context")] -.-> E
+```
+
+Example (`psf__requests-1142`): a method ranks `requests/models.py` 386–398 first, the packer turns its ranking into an 8K-token bundle, and Stage 1 checks it against the gold lines 332–398 in the same file. Methods never see the gold: they receive only `IssueInput` (issue text and repo), so they cannot peek at the answer.
+
 ## Adding a context method (T6–T9)
 
 Each method is a command-line module that reads the pool and writes **ranked, unbounded** line ranges, best first. The shared packer later cuts them to 8,192 tokens and re-reads the text from the source, so do not truncate or paste code yourself.
