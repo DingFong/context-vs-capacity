@@ -1,0 +1,44 @@
+"""Shared command line for context methods: a method only writes `retrieve()`.
+
+    uv run python -m cvc.methods.<name> --pool data/pool.jsonl --repos-dir <dir> \\
+        --out runs/stage1/<name>.ranked.jsonl
+
+`retrieve(issue, repo)` returns ranked spans, best first, as
+`[{"file": "pkg/mod.py", "start_line": 10, "end_line": 42}, ...]` (repo-relative paths,
+1-based inclusive lines), or `(spans, gpu_seconds)` when it used a GPU.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import time
+from pathlib import Path
+from typing import Callable, Union
+
+from cvc.contract import validate_ranked_line
+from cvc.tasks import IssueInput, load_issues, repo_at
+
+Spans = list[dict]
+Retrieve = Callable[[IssueInput, Path], Union[Spans, tuple[Spans, float]]]
+
+
+def run_method(retrieve: Retrieve, argv: list[str] | None = None) -> None:
+    """Run `retrieve` on every issue in --pool and write one contract-checked JSON line each."""
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--pool", type=Path, required=True)
+    ap.add_argument("--repos-dir", type=Path, required=True)
+    ap.add_argument("--out", type=Path, required=True)
+    args = ap.parse_args(argv)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    with args.out.open("w") as f:
+        for issue in load_issues(args.pool):
+            with repo_at(issue.repo_url, issue.base_commit, args.repos_dir) as repo:
+                start = time.perf_counter()
+                result = retrieve(issue, repo)
+                latency = time.perf_counter() - start
+            spans, gpu_s = result if isinstance(result, tuple) else (result, 0.0)
+            line = {"instance_id": issue.instance_id, "spans": spans,
+                    "latency_s": latency, "gpu_s": gpu_s}
+            validate_ranked_line(line)
+            f.write(json.dumps(line) + "\n")

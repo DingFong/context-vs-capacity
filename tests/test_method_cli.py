@@ -1,0 +1,65 @@
+import json
+import shutil
+import subprocess
+from dataclasses import asdict
+from pathlib import Path
+
+import pytest
+
+from cvc.methods._cli import run_method
+from cvc.tasks import IssueInput
+
+TINY = Path(__file__).parent / "fixtures" / "tinyrepo"
+
+
+def git(*args, cwd):
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
+        cwd=cwd, check=True, capture_output=True,
+    )
+
+
+@pytest.fixture
+def pool_file(tmp_path):
+    src = tmp_path / "src"
+    shutil.copytree(TINY, src)
+    git("init", "-q", cwd=src)
+    git("add", ".", cwd=src)
+    git("commit", "-q", "-m", "init", cwd=src)
+    sha = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=src, check=True, capture_output=True, text=True
+    ).stdout.strip()
+    issue = IssueInput("cb-1", "org__tiny-1", "org/tiny", str(src), sha, "parse_frobnicator breaks")
+    path = tmp_path / "pool.jsonl"
+    path.write_text(json.dumps(asdict(issue)) + "\n")
+    return path
+
+
+def run(pool_file, tmp_path, retrieve):
+    out = tmp_path / "out" / "m.ranked.jsonl"
+    run_method(retrieve, ["--pool", str(pool_file), "--repos-dir", str(tmp_path / "repos"), "--out", str(out)])
+    return [json.loads(line) for line in out.read_text().splitlines()]
+
+
+def test_writes_one_contract_line_per_issue(pool_file, tmp_path):
+    seen = {}
+
+    def retrieve(issue, repo):
+        seen["has_file"] = (repo / "frob" / "parser.py").exists()
+        return [{"file": "frob/parser.py", "start_line": 4, "end_line": 10}]
+
+    (line,) = run(pool_file, tmp_path, retrieve)
+    assert seen["has_file"]
+    assert line["instance_id"] == "cb-1"
+    assert line["spans"] == [{"file": "frob/parser.py", "start_line": 4, "end_line": 10}]
+    assert line["latency_s"] >= 0 and line["gpu_s"] == 0.0
+
+
+def test_retrieve_may_report_gpu_seconds(pool_file, tmp_path):
+    (line,) = run(pool_file, tmp_path, lambda issue, repo: ([], 1.5))
+    assert line["gpu_s"] == 1.5
+
+
+def test_contract_violation_raises(pool_file, tmp_path):
+    with pytest.raises(ValueError, match="file"):
+        run(pool_file, tmp_path, lambda issue, repo: [{"file": "/abs/x.py", "start_line": 1, "end_line": 2}])

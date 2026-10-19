@@ -67,46 +67,26 @@ Example (`psf__requests-1142`): a method ranks `requests/models.py` 386–398 fi
 
 ## Adding a context method (T6–T9)
 
-Each method is a command-line module that reads the pool and writes **ranked, unbounded** line ranges, best first. The shared packer later cuts them to 8,192 tokens and re-reads the text from the source, so do not truncate or paste code yourself.
+Your file already exists. Fill in **one function**, `retrieve(issue, repo)`, and make its tests pass. The shared command line (`src/cvc/methods/_cli.py`) handles everything else: reading the pool, checking out each repo, timing, the contract check, and writing the output.
 
-```python
-# src/cvc/methods/<name>.py  →  uv run python -m cvc.methods.<name> --pool data/pool.jsonl --repos-dir <dir> --out runs/stage1/<name>.ranked.jsonl
-import argparse, json, time
-from pathlib import Path
+| Method | Owner | Edit this file | Its tests | Issue |
+|---|---|---|---|---|
+| BM25 (Stage 1 reference) | Byeolah | `src/cvc/methods/bm25.py` | `tests/methods/test_bm25.py` | #7 |
+| Semantic (Qwen3-Embedding + FAISS) | Siri | `src/cvc/methods/semantic.py` | `tests/methods/test_semantic.py` | #8 |
+| RepoMap (Aider) | Victor | `src/cvc/methods/repomap.py` | `tests/methods/test_repomap.py` | #9 |
+| CodeScout-4B | Ting-Feng | `src/cvc/methods/codescout.py` | `tests/methods/test_codescout.py` | #10 |
 
-from cvc.contract import validate_ranked_line
-from cvc.tasks import IssueInput, load_issues, repo_at
+**What `retrieve` returns:** ranked spans, best first, with no length limit, for example `[{"file": "pkg/mod.py", "start_line": 10, "end_line": 42}, ...]`. Paths are relative to the repo root; lines are 1-based and inclusive. The shared packer later cuts the list to 8,192 tokens and re-reads the text from the source, so do not truncate or paste code yourself. If your method uses a GPU, return `(spans, gpu_seconds)`.
 
+**Workflow:**
+1. `git switch -c t6-bm25` (your task number and method).
+2. Read the docstring at the top of your file: what to build, which choices are yours, how to run it.
+3. Implement `retrieve`. Its tests are already written and marked `pending`. While `retrieve` raises `NotImplementedError` they count as expected failures, so `main` stays green. Once your code works, pytest reports `XPASS(strict)`, which is your cue to delete the `pending` marker. You may add more tests.
+4. Test on the tiny fixture repo (`uv run pytest tests/methods/test_<name>.py`), then run on the real pool:
+   `uv run python -m cvc.methods.<name> --pool data/pool.jsonl --repos-dir <dir> --out runs/stage1/<name>.ranked.jsonl`
+5. Open a PR. Merge once `uv run pytest` is green.
 
-def retrieve(issue: IssueInput, repo: Path) -> list[dict]:
-    """Ranked spans, best first: [{"file": "pkg/mod.py", "start_line": 10, "end_line": 42}, ...]
-    `file` is relative to the repo root; lines are 1-based and inclusive."""
-    raise NotImplementedError
-
-
-def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--pool", type=Path, required=True)
-    ap.add_argument("--repos-dir", type=Path, required=True)
-    ap.add_argument("--out", type=Path, required=True)
-    args = ap.parse_args()
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    with args.out.open("w") as f:
-        for issue in load_issues(args.pool):
-            with repo_at(issue.repo_url, issue.base_commit, args.repos_dir) as repo:
-                start = time.perf_counter()
-                spans = retrieve(issue, repo)
-                line = {"instance_id": issue.instance_id, "spans": spans,
-                        "latency_s": time.perf_counter() - start, "gpu_s": 0.0}
-            validate_ranked_line(line)
-            f.write(json.dumps(line) + "\n")
-
-
-if __name__ == "__main__":
-    main()
-```
-
-Rules: read only `IssueInput` and the checked-out repo (never gold or patches); report GPU time in `gpu_s` if you use a model; time index building separately in `runs/stage1/<name>.offline.json`. Test against the small fixture repo in `tests/fixtures/tinyrepo/` and call `validate_ranked_line` in a `test_output_matches_contract` test. A method with heavy or conflicting dependencies (aider, vLLM) can live in its own environment as long as it writes this format.
+**Rules:** read only the `IssueInput` and the checked-out repo, never gold context or patches. Time any index building separately, in `runs/stage1/<name>.offline.json`. A method with heavy or conflicting dependencies (aider, vLLM) may run in its own environment, as long as it writes the same output format.
 
 ## Working agreements
 
@@ -121,10 +101,11 @@ Rules: read only `IssueInput` and the checked-out repo (never gold or patches); 
 ```
 src/cvc/          bundle.py (8K packing)  tasks.py (pool, repo checkout)  stage1.py (scoring)
                   contract.py (method output check)  predictions.py (SWE-bench prediction check)
+src/cvc/methods/  _cli.py (shared command line)  bm25.py  semantic.py  repomap.py  codescout.py
 scripts/          build_pool.py
 data/             pool.jsonl, subset50.jsonl
 docs/             specs/  plans/  decisions/
 infra/            RUNBOOK.md (G1 commands)
 reports/          PROGRESS.md, gate reports, Stage 1 summaries
-tests/            unit tests + fixtures/tinyrepo
+tests/            unit tests, fixtures/tinyrepo, methods/ (one test file per method)
 ```
