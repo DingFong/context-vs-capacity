@@ -36,6 +36,21 @@ Tasks live on the **[project board](https://github.com/users/DingFong/projects/1
 
 \* suggested in the plan; confirm or swap on the board.
 
+## What to read
+
+| Read | Why | Time |
+|---|---|---|
+| **This README** | goal, data, team, how to start | 10 min |
+| **[`docs/decisions/`](docs/decisions/)** | why we differ from the proposal (new solvers, task pool, shared setup). **Decided by Ting-Feng; please review and push back if you disagree** | 5 min |
+| [`docs/data.md`](docs/data.md) | how the 313/50 tasks were built, representativeness, limitations (feeds the paper's method section) | 5 min |
+| Your board issue + your method file | exactly what to build | — |
+| [`docs/specs/`](docs/specs/) design | full experiment design; the source for the paper's setup section | when you need detail |
+| [`docs/plans/`](docs/plans/) plan | step-by-step tasks; read only your own (same text as your issue) | as needed |
+| [`infra/RUNBOOK.md`](infra/RUNBOOK.md) | commands for the joint G1 session | at the session |
+| `AGENTS.md` / `CLAUDE.md` | rules for AI assistants (Claude Code, Codex, ...). Any tool, or none, works | skip |
+
+The decision records and `reports/PROGRESS.md` also document which steps were AI-assisted, which helps with the paper's required AI-tool-use statement.
+
 ## Setup
 
 Requires [uv](https://docs.astral.sh/uv/) and Python 3.12 (uv installs it if missing).
@@ -92,7 +107,7 @@ Your file already exists. Fill in **one function**, `retrieve(issue, repo)`, and
 
 - **Branches:** one branch per task (`t6-bm25`, …), open a PR, merge to `main` only with `uv run pytest` green. Commit with explicit `git add <paths>`.
 - **Results:** raw outputs go in `runs/` (git-ignored, back them up); small summaries and gate reports go in `reports/`.
-- **Decisions** that change the spec, models, data, compute or schedule get a file in `docs/decisions/` (copy `0000-template.md`) and a line in `CLAUDE.md`.
+- **Decisions** that change the spec, models, data, compute or schedule get a file in `docs/decisions/` (copy `0000-template.md`) and a line in `AGENTS.md`.
 - **Progress:** when a task is done, add one line to `reports/PROGRESS.md` (task, commit, test command, result) and close its issue.
 - **Compute:** all timed runs use one GPU type (GCP A100 80GB). Ask before spending cloud credit. On Insomnia, keep repos and environments in `/insomnia001/depts/edu/users/<UNI>` (150k-file quota, no backups).
 
