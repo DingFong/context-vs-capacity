@@ -1,10 +1,11 @@
 """BM25 keyword retrieval, a Stage-1-only reference. Owner: Byeolah. Plan task T6, issue #7.
 
-Rank chunks of the repo by BM25 against the issue text (`uv add rank-bm25`). Your call, and
-write it here when decided: chunk granularity (file, function or fixed window) and tokenization.
+Rank chunks of the repo by BM25 against the issue text. The library is declared in the `bm25`
+dependency group: `uv sync --group bm25`. Your call, and write it here when decided: chunk
+granularity (file, function or fixed window) and tokenization.
 
-Run:  uv run python -m cvc.methods.bm25 --pool data/pool.jsonl --repos-dir <dir> --out runs/stage1/bm25.ranked.jsonl
-Test: uv run pytest tests/methods/test_bm25.py
+Run:  uv run --group bm25 python -m cvc.methods.bm25 --pool data/pool.jsonl --repos-dir <dir> --out runs/stage1/bm25.ranked.jsonl
+Test: uv run --group bm25 pytest tests/methods/test_bm25.py
 """
 
 from pathlib import Path

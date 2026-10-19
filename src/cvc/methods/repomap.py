@@ -1,12 +1,22 @@
 """Structural retrieval with Aider RepoMap. Owner: Victor. Plan task T8, issue #9.
 
-Use aider.repomap.RepoMap with map_tokens=8192, passing identifiers and file names mentioned in
-the issue as mentioned_idents / mentioned_fnames. Turn each map entry into a span with real line
-numbers from the source file. If aider-chat conflicts with this environment, run this module in
-its own uv environment; it only has to write the same output format.
+aider-chat pins versions that clash with this project's core dependencies, so RepoMap runs in
+its own environment (envs/ is git-ignored). Tested recipe:
 
-Run:  uv run python -m cvc.methods.repomap --pool data/pool.jsonl --repos-dir <dir> --out runs/stage1/repomap.ranked.jsonl
-Test: uv run pytest tests/methods/test_repomap.py
+    uv venv envs/repomap --python 3.12
+    uv pip install --python envs/repomap/bin/python "aider-chat==0.86.2" pytest
+    uv pip install --python envs/repomap/bin/python --no-deps -e .
+
+Run:  envs/repomap/bin/python -m cvc.methods.repomap --pool data/pool.jsonl --repos-dir <dir> --out runs/stage1/repomap.ranked.jsonl
+Test: envs/repomap/bin/python -m pytest -p no:cacheprovider tests/methods/test_repomap.py
+
+Where line numbers come from: do not parse the rendered map text (it has no ranges). Use
+RepoMap(map_tokens=8192, root=..., main_model=aider.models.Model(...), io=aider.io.InputOutput(yes=True))
+and its get_ranked_tags(chat_fnames, other_fnames, mentioned_fnames, mentioned_idents). It returns
+ranked Tag(rel_fname, fname, line, name, kind) entries for definitions. `line` is 0-based: on the
+fixture, parse_frobnicator (file line 4) comes back as line 3. Take the end line from the
+definition's own extent, e.g. Python `ast` end_lineno. Your call, written here: how you pick
+mentioned_idents/fnames from the issue text.
 """
 
 from pathlib import Path

@@ -17,8 +17,15 @@ requires = ["uv_build>=0.13.1,<0.14.0"]
 build-backend = "uv_build"
 
 [dependency-groups]
+bm25 = [
+    "rank-bm25>=0.2.2",
+]
 dev = [
     "pytest>=9.1.1",
+]
+semantic = [
+    "faiss-cpu>=1.15.1",
+    "sentence-transformers>=6.1.0",
 ]
 
 [tool.pytest.ini_options]

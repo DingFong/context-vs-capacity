@@ -210,25 +210,25 @@ Each method is `python -m cvc.methods.<name> --pool data/pool.jsonl --repos-dir 
 
 **Files:** Create `src/cvc/methods/bm25.py`. Test: `tests/methods/test_bm25.py`, using `tinyrepo`.
 
-- [ ] Run `uv add rank-bm25`. Write the tests first:
+- [ ] Run `uv sync --group bm25`. The tests below are pre-written in `tests/methods/test_bm25.py` and marked `pending`:
   - `test_distinctive_identifier_ranks_first`: an issue that mentions `parse_frobnicator` ranks its defining chunk first.
   - `test_output_matches_contract`: calls `validate_ranked_line`.
-- [ ] Watch them FAIL. Implement BM25Okapi over code chunks, with the issue text as the query; the chunking and the tokenizer are the builder's call, recorded in the docstring. Watch them PASS. Commit with explicit `git add`.
+- [ ] Implement BM25Okapi over code chunks, with the issue text as the query; the chunking and the tokenizer are the builder's call, recorded in the docstring. Watch them PASS. Commit with explicit `git add`.
 
 ### Task 7: Semantic retrieval — Siri
 
 Files: `src/cvc/methods/semantic.py` and `tests/methods/test_semantic.py`.
-- [ ] Run `uv add faiss-cpu sentence-transformers`. The default model is `Qwen/Qwen3-Embedding-0.6B`; the size is the builder's call, recorded in the docstring.
-- [ ] Write the tests first:
+- [ ] Run `uv sync --group semantic`. The default model is `Qwen/Qwen3-Embedding-0.6B`; the size is the builder's call, recorded in the docstring.
+- [ ] The tests are pre-written in `tests/methods/test_semantic.py` and marked `pending`:
   - `@pytest.mark.model test_paraphrased_issue_hits_top3`: an issue that describes the behavior without naming the identifier has the defining chunk in its top 3.
   - `test_output_matches_contract`.
 - [ ] Build the index offline per (repo, base_commit) and record its time and disk size in `semantic.offline.json`. Commit with explicit `git add`.
 
 ### Task 8: RepoMap — Victor
 
-Files: `src/cvc/methods/repomap.py` and `tests/methods/test_repomap.py`. Use a separate uv environment if `aider-chat` conflicts with other dependencies.
+Files: `src/cvc/methods/repomap.py` and `tests/methods/test_repomap.py`. RepoMap runs in its own environment (`aider-chat==0.86.2`); see the recipe in `repomap.py`.
 - [ ] Use `aider.repomap.RepoMap` with `map_tokens=8192`, passing the identifiers and file names mentioned in the issue as `mentioned_idents` and `mentioned_fnames`. Output each map entry as a line range in the source file.
-- [ ] Write the tests:
+- [ ] The tests are pre-written in `tests/methods/test_repomap.py` and marked `pending`:
   - `test_mentioned_file_in_map`
   - `test_ranges_valid`: every range satisfies `1 <= start_line <= end_line <= len(file_lines)`.
   - `test_output_matches_contract`
