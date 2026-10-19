@@ -27,3 +27,7 @@ markers = [
     "network: needs internet (Hugging Face downloads)",
     "model: loads an ML model",
 ]
+
+[tool.pyright]
+venvPath = "."
+venv = ".venv"

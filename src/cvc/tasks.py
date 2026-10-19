@@ -1,0 +1,132 @@
+"""Task pool from ContextBench, stratified subsets, and ephemeral repo checkouts."""
+
+from __future__ import annotations
+
+import json
+import random
+import shutil
+import subprocess
+import tempfile
+from collections import defaultdict
+from contextlib import contextmanager
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Callable, Generator, Iterable
+
+from cvc.bundle import Span, norm_path
+
+DATASET = "Contextbench/ContextBench"
+
+
+@dataclass(frozen=True)
+class IssueInput:
+    """Everything a context method may see. Deliberately has no gold fields."""
+
+    instance_id: str
+    original_inst_id: str
+    repo: str
+    repo_url: str
+    base_commit: str
+    problem_statement: str
+
+
+@dataclass
+class Task:
+    issue: IssueInput
+    gold: list[Span]
+    patch: str
+
+
+def tasks_from_rows(rows: Iterable[dict]) -> list[Task]:
+    """Parse dataset rows; rows with an empty gold context are dropped."""
+    tasks = []
+    for r in rows:
+        gold = [
+            Span(norm_path(g["file"]), g["start_line"], g["end_line"], g["content"])
+            for g in json.loads(r["gold_context"])
+        ]
+        if not gold:
+            continue
+        issue = IssueInput(
+            r["instance_id"], r["original_inst_id"], r["repo"], r["repo_url"],
+            r["base_commit"], r["problem_statement"] or "",
+        )
+        tasks.append(Task(issue, gold, r["patch"]))
+    return tasks
+
+
+def load_rows(config: str = "default") -> list[dict]:
+    from datasets import load_dataset
+
+    return list(load_dataset(DATASET, config, split="train"))
+
+
+def load_pool(config: str = "default", source: str = "Verified") -> list[Task]:
+    """Tasks drawn from `source`. The `contextbench_verified` config mixes sources, so filter."""
+    return tasks_from_rows(r for r in load_rows(config) if r["source"] == source)
+
+
+def select_subset(pool: list[Task], n: int, seed: int = 0) -> list[Task]:
+    """Repo-stratified sample: largest-remainder quotas, seeded draw within each repo."""
+    by_repo: dict[str, list[Task]] = defaultdict(list)
+    for t in sorted(pool, key=lambda t: t.issue.instance_id):
+        by_repo[t.issue.repo].append(t)
+    exact = {r: n * len(ts) / len(pool) for r, ts in by_repo.items()}
+    quota = {r: int(q) for r, q in exact.items()}
+    by_remainder = sorted(exact, key=lambda r: (-(exact[r] - quota[r]), r))
+    for r in by_remainder[: n - sum(quota.values())]:
+        quota[r] += 1
+    rng = random.Random(seed)
+    chosen = [t for r in sorted(by_repo) for t in rng.sample(by_repo[r], quota[r])]
+    return sorted(chosen, key=lambda t: t.issue.instance_id)
+
+
+def write_issues(path: Path, issues: Iterable[IssueInput]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w") as f:
+        for issue in issues:
+            f.write(json.dumps(asdict(issue)) + "\n")
+
+
+def load_issues(path: Path) -> list[IssueInput]:
+    with path.open() as f:
+        return [IssueInput(**json.loads(line)) for line in f if line.strip()]
+
+
+def _git(*args: str, cwd: Path | None = None) -> None:
+    subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True)
+
+
+@contextmanager
+def repo_at(repo_url: str, base_commit: str, repos_dir: Path) -> Generator[Path]:
+    """Check out `base_commit` in a temporary worktree of a cached bare clone.
+
+    The worktree is removed on exit, so checkouts never pile up against file quotas.
+    """
+    repos_dir.mkdir(parents=True, exist_ok=True)
+    name = repo_url.rstrip("/").removesuffix(".git").replace("/", "_").replace(":", "_")
+    bare = repos_dir / f"{name}.git"
+    if not bare.exists():
+        _git("clone", "--bare", "--quiet", repo_url, str(bare))
+    work = Path(tempfile.mkdtemp(prefix="wt-", dir=repos_dir))
+    _git("worktree", "add", "--detach", "--force", str(work), base_commit, cwd=bare)
+    try:
+        yield work
+    finally:
+        subprocess.run(
+            ["git", "worktree", "remove", "--force", str(work)], cwd=bare, capture_output=True
+        )
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def make_read_lines(repo_dir: Path) -> Callable[[str], list[str]]:
+    """Reader for repo-relative paths; paths escaping the repo raise FileNotFoundError."""
+    root = repo_dir.resolve()
+
+    def read(path: str) -> list[str]:
+        target = (root / norm_path(path)).resolve()
+        if not target.is_relative_to(root):
+            raise FileNotFoundError(path)
+        return target.read_text(errors="replace").splitlines()
+
+    return read

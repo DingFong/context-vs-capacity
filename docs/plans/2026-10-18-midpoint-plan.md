@@ -33,7 +33,7 @@ Agent runs use the OpenHands benchmarks fork that CodeScout used: `swebench-infe
 - **Hardware:** every timed measurement runs on one GPU type, GCP `a2-ultragpu-1g` (1× A100 80GB).
 - **No gold leakage:** gold patches and gold context are used only by evaluation and by the oracle conditions. Methods never see them; `IssueInput` in Task 2 enforces this.
 - **Runs:** each task–configuration pair runs once, with model-recommended decoding and a fixed seed (`seed=0`).
-- **Data:** the pool is `Contextbench/ContextBench`, config `contextbench_verified`. Stage 2 uses N ≥ 50 tasks. Tasks are identified to SWE-bench by `original_inst_id`.
+- **Data:** the pool is `Contextbench/ContextBench`, config `default`, filtered to `source == "Verified"` (313 Python tasks; `contextbench_verified` mixes sources and is not used). Stage 2 uses N ≥ 50 tasks. Tasks are identified to SWE-bench by `original_inst_id`.
 - **Pinned stack:** everyone uses one stack: `uv.lock` for `cvc`, plus the fork's pinned `vllm==0.10.2`. Python only.
 - **Where results live:**
   - Raw outputs go in `runs/`. It is git-ignored, and after every job it is synced with `gsutil -m rsync -r runs gs://<bucket>/runs`.

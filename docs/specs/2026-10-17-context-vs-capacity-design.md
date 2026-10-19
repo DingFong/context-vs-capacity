@@ -61,7 +61,7 @@ Even with perfect locations, the 4B model stays far below the 30B model on resol
 
 ### 4.2 Data
 
-- **Task pool:** the Hugging Face dataset `Contextbench/ContextBench`, config `contextbench_verified` (500 rows, `source == "Verified"`). The paper does not name this subset, but the dataset ships it. Every pool task therefore has both human-annotated gold context (`gold_context`: a list of `{file, start_line, end_line, content}`) and an official SWE-bench test harness.
+- **Task pool [corrected 2026-10-18]:** the Hugging Face dataset `Contextbench/ContextBench`, config `default`, filtered to `source == "Verified"`: **313 Python tasks**. The `contextbench_verified` config is *not* Verified-only (it mixes 174 Verified with Multi/Poly/Pro tasks in 8 languages), so it is not used. Every pool task has human-annotated gold context (`gold_context`: a list of `{file, start_line, end_line, content}`) and an official SWE-bench test harness.
 - **Stage 1:** every task in the pool, up to about 500. Stage 1 is cheap, so it carries most of the statistical weight.
 - **Stage 2:** one fixed subset of N tasks from the pool, with N ≥ 50. Gate G3 sets N, and it grows if the budget allows. Every configuration runs on the same tasks.
 - Gold patches and gold spans are used **only** for evaluation and for the oracle condition.
