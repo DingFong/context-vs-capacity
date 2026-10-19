@@ -1,6 +1,7 @@
 # 0003: OpenHands harness (3-day timebox); baseline = tool-driven exploration; BM25 as Stage-1 reference
 
 - Status: accepted
+- Team review: open until Wed 2026-10-21 on [#19](https://github.com/DingFong/context-vs-capacity/issues/19)
 - Date: 2026-10-18 · Decided by: Ting-Feng
 - Affects: spec §4.3, §4.7, §4.8; plan T5, T6, T11, T15
 

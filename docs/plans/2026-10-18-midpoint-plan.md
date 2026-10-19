@@ -1,5 +1,7 @@
 # Context vs. Capacity — Midpoint Implementation Plan (Oct 19 – Nov 9)
 
+> *Humans: lines addressed to "agentic workers" are instructions for AI tools; skip them.*
+>
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** By Nov 9 we must have:
@@ -206,7 +208,7 @@ Each method is `python -m cvc.methods.<name> --pool data/pool.jsonl --repos-dir 
 
 ### Task 6: BM25 (Stage-1-only reference) — Byeolah
 
-**Files:** Create `src/cvc/methods/bm25.py`. Test: `tests/test_bm25.py`, using `tinyrepo`.
+**Files:** Create `src/cvc/methods/bm25.py`. Test: `tests/methods/test_bm25.py`, using `tinyrepo`.
 
 - [ ] Run `uv add rank-bm25`. Write the tests first:
   - `test_distinctive_identifier_ranks_first`: an issue that mentions `parse_frobnicator` ranks its defining chunk first.
@@ -215,7 +217,7 @@ Each method is `python -m cvc.methods.<name> --pool data/pool.jsonl --repos-dir 
 
 ### Task 7: Semantic retrieval — Siri
 
-Files: `src/cvc/methods/semantic.py` and `tests/test_semantic.py`.
+Files: `src/cvc/methods/semantic.py` and `tests/methods/test_semantic.py`.
 - [ ] Run `uv add faiss-cpu sentence-transformers`. The default model is `Qwen/Qwen3-Embedding-0.6B`; the size is the builder's call, recorded in the docstring.
 - [ ] Write the tests first:
   - `@pytest.mark.model test_paraphrased_issue_hits_top3`: an issue that describes the behavior without naming the identifier has the defining chunk in its top 3.
@@ -224,7 +226,7 @@ Files: `src/cvc/methods/semantic.py` and `tests/test_semantic.py`.
 
 ### Task 8: RepoMap — Victor
 
-Files: `src/cvc/methods/repomap.py` and `tests/test_repomap.py`. Use a separate uv environment if `aider-chat` conflicts with other dependencies.
+Files: `src/cvc/methods/repomap.py` and `tests/methods/test_repomap.py`. Use a separate uv environment if `aider-chat` conflicts with other dependencies.
 - [ ] Use `aider.repomap.RepoMap` with `map_tokens=8192`, passing the identifiers and file names mentioned in the issue as `mentioned_idents` and `mentioned_fnames`. Output each map entry as a line range in the source file.
 - [ ] Write the tests:
   - `test_mentioned_file_in_map`
@@ -235,7 +237,7 @@ Files: `src/cvc/methods/repomap.py` and `tests/test_repomap.py`. Use a separate 
 
 ### Task 9: CodeScout adapter — Ting-Feng
 
-**Files:** Create `src/cvc/methods/codescout.py`. Test: `tests/test_codescout.py`, with fixture `tests/fixtures/codescout_out.json`.
+**Files:** Create `src/cvc/methods/codescout.py`. Test: `tests/methods/test_codescout.py`, with fixture `tests/fixtures/codescout_out.json`.
 
 - [ ] **Step 1:** Using the G1 environment, serve `OpenHands/CodeScout-4B` and run the fork's `benchmarks/agentic_code_search` on 3 pool instances. Save one raw output as the fixture, and record its location and format in the RUNBOOK. **Note whether the output is ordered or carries confidence scores.**
 - [ ] **Step 2:** Write the tests first (`tinyrepo` plus a hand-made output in the fixture's format):
@@ -244,7 +246,7 @@ Files: `src/cvc/methods/repomap.py` and `tests/test_repomap.py`. Use a separate 
   - `test_fallback_order_functions_classes_files`: used only if the output has no order. This is an adapter design choice; disclose it in the docstring and in the paper.
   - `test_unknown_symbol_skipped_not_crash`
   - `test_output_matches_contract`
-- [ ] **Step 3:** Implement `locations_to_spans(locs: dict, repo_dir: Path) -> list[Span]` and the CLI. Run `uv run pytest tests/test_codescout.py -v`. Expected: PASS.
+- [ ] **Step 3:** Implement `locations_to_spans(locs: dict, repo_dir: Path) -> list[Span]` and the CLI. Run `uv run pytest tests/methods/test_codescout.py -v`. Expected: PASS.
 - [ ] **Step 4:** Compute the file-level F1 against the files in each gold patch (the `diff --git a/<path>` lines) and compare it with the reported **68.52**. Record the result in `reports/codescout_vs_paper.md`. Commit with explicit `git add`.
 
 ### Task 10: Stage 1 runner and Insomnia job — Victor (Ting-Feng reviews)
@@ -269,7 +271,7 @@ Files: `src/cvc/trajectories.py` and `tests/test_trajectories.py`, using the fix
   - `test_extracts_file_views`: viewing a whole file counts as all of its lines.
   - `test_ignores_failed_commands`
 - [ ] Implement `viewed_spans(traj_path: Path) -> list[Span]`, covering file-read actions and `cat`, `sed -n`, `head` and `rg -n`. Watch the tests PASS. Commit with explicit `git add`.
-- [ ] In `pack_and_score.py`, report the `tool` rows per solver, **unbudgeted** and labeled as such (spec §4.3).
+- [ ] In `scripts/pack_and_score.py` (created by T10), report the `tool` rows per solver, **unbudgeted** and labeled as such (spec §4.3).
 
 ### Task 12: Cost accounting and budget extrapolation — Byeolah
 

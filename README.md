@@ -2,6 +2,14 @@
 
 **Scaling LLMs (Columbia, Fall 2026) — final project.** Survey + controlled experimental comparison, Theme 11 (agent systems and their cost).
 
+## This week (Oct 19–25): start here
+
+1. **Read this README and [`docs/decisions/`](docs/decisions/)** (15 min). Our Oct 9 proposal has changed: new solvers (Qwen3-4B + Qwen3-Coder-30B), one GCP A100 80GB instead of the 40GB cluster, a 313-task pool, the OpenHands harness, and BM25 replacing the ripgrep retriever. **If you disagree, comment on [#19](https://github.com/DingFong/context-vs-capacity/issues/19) by Wed Oct 21**; after that these count as team decisions. Confirm or swap the suggested owners (\*) in the Team table there too.
+2. **Check your access** and reply on [#1](https://github.com/DingFong/context-vs-capacity/issues/1): can you log in to Insomnia (course email), and did you receive GCP course credit? Whoever has credit requests the GPU quota. Claim your papers on [#17](https://github.com/DingFong/context-vs-capacity/issues/17) by Oct 21.
+3. **Start your method** (table under *Adding a context method*) and post your free times for the joint G1 session on [#6](https://github.com/DingFong/context-vs-capacity/issues/6).
+
+`DingFong` is Ting-Feng's GitHub account.
+
 ## What we study
 
 A coding agent that fixes a GitHub issue spends compute in two places: **finding** the relevant code and **fixing** it. We ask: *instead of paying for a bigger solver model, is it cheaper to have cheap methods find the relevant code first and hand it to a small model?* We measure **cost per resolved task**, not just resolve rate.
@@ -20,7 +28,7 @@ Full design: [`docs/specs/2026-10-17-context-vs-capacity-design.md`](docs/specs/
 
 | Done | Next |
 |---|---|
-| Design and midpoint plan; shared core (`src/cvc/`, 45 tests); task pool + 50-task subset; one real task verified end to end | GPU access (GCP quota, Insomnia); context methods (T6–T9); gate G1 (OpenHands runs one task); paper reading split |
+| Design and midpoint plan; shared core (`src/cvc/`, tests green); task pool + 50-task subset; one real task verified end to end | GPU access (GCP quota, Insomnia); context methods (T6–T9); gate G1 (OpenHands runs one task); paper reading split |
 
 Tasks live on the **[project board](https://github.com/users/DingFong/projects/1)** (issues #1–#18 = plan tasks T0–T17). Milestones: **midpoint report Mon Nov 9**, final paper/code/talk **week of Dec 14**.
 
@@ -29,12 +37,12 @@ Tasks live on the **[project board](https://github.com/users/DingFong/projects/1
 | Who | Owns (proposal) | Midpoint tasks |
 |---|---|---|
 | Ting-Feng Huang | Environment, common interface, CodeScout | T1–T4 core (done), T9 CodeScout, T13–T14 G2/G3, T15 `oracle-loc` |
-| Byeolah Kwon | Tool-driven baseline | **T5 G1 joint session (drives)**, T6 BM25*, T11 trajectory spans*, T12 cost*, T15 `tool` runs |
+| Byeolah Kwon | Tool-driven baseline, which now means the `tool` condition: the solver explores with its own tools (decision 0003). BM25 replaces the proposal's ripgrep retriever as the Stage 1 keyword reference | **T5 G1 joint session (drives)**, T6 BM25*, T11 trajectory spans*, T12 cost*, T15 `tool` runs |
 | Siri Du | Semantic retrieval, map of the field | T7 semantic retrieval, **T16 taxonomy + literature table (lead)** |
 | ChunYi (Victor) Tsai | Structural retrieval (RepoMap) | T8 RepoMap, T10 Stage 1 runner + Insomnia job* |
 | Everyone | Reading, analysis, writing | **T0 own access** (Insomnia login, GCP course credit?), **T5 G1 joint session this week**, paper reading split **by Oct 21**, T17 midpoint report |
 
-\* suggested in the plan; confirm or swap on the board.
+\* suggested in the plan; confirm or swap on [#19](https://github.com/DingFong/context-vs-capacity/issues/19) by Oct 21.
 
 ## What to read
 
@@ -50,6 +58,21 @@ Tasks live on the **[project board](https://github.com/users/DingFong/projects/1
 | `AGENTS.md` / `CLAUDE.md` | rules for AI assistants (Claude Code, Codex, ...). Any tool, or none, works | skip |
 
 The decision records and `reports/PROGRESS.md` also document which steps were AI-assisted, which helps with the paper's required AI-tool-use statement.
+
+## Glossary
+
+| Term | Meaning |
+|---|---|
+| **Stage 1 / Stage 2** | Stage 1 checks if a method's context matches the gold code (313 tasks, no solving). Stage 2 lets a solver fix the issue and runs the hidden tests (50 tasks) |
+| **bundle** (= seed context) | the ≤8,192-token block of code a method's ranking is packed into and given to the solver |
+| **gold context** | the code a human marked as needed to fix the issue (ContextBench) |
+| **`tool`** | baseline condition: no bundle; the solver searches the repo with its own tools |
+| **`oracle`** | ceiling condition: the bundle is the gold context itself |
+| **`oracle-loc`** | CodeScout's ceiling: the prompt lists the gold file/function *names* (no code); used only to reproduce their paper |
+| **E1 / E2** | E1 = reproduce CodeScout Table 6 (`tool` vs `oracle-loc`); E2 = our main experiment (all methods × both solvers) |
+| **G1 / G2 / G3** | gates before scaling up. G1: one task runs end to end and gets an official score. G2: the 30B model serves long contexts on the A100 80GB. G3: a 5-task pilot shows the full run fits the budget |
+| **T0–T17 / #1–#19** | T-numbers are plan tasks; issue #N+1 is task TN (T6 = #7). #19 is the proposal review |
+| **pending / xfail / `XPASS(strict)`** | pre-written tests marked "expected to fail" until your `retrieve()` exists. When they start passing, pytest reports `XPASS(strict)`: delete the `pending` marker. They are not broken tests |
 
 ## Setup
 
@@ -82,7 +105,7 @@ Example (`psf__requests-1142`): a method ranks `requests/models.py` 386–398 fi
 
 ## Adding a context method (T6–T9)
 
-Your file already exists. Fill in **one function**, `retrieve(issue, repo)`, and make its tests pass. The shared command line (`src/cvc/methods/_cli.py`) handles everything else: reading the pool, checking out each repo, timing, the contract check, and writing the output.
+Your file already exists. Fill in **one function**, `retrieve(issue, repo)`, and make its tests pass. Edit only your method file and its test file; add your method's libraries with `uv add <package>` (e.g. `uv add rank-bm25`). The shared command line (`src/cvc/methods/_cli.py`) handles everything else: reading the pool, checking out each repo, timing, the contract check, and writing the output.
 
 | Method | Owner | Edit this file | Its tests | Issue |
 |---|---|---|---|---|

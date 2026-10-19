@@ -1,6 +1,7 @@
 # 0004: Timed runs on one GCP A100 80GB; Insomnia for dev and Stage 1; midpoint = plan B
 
 - Status: accepted
+- Team review: open until Wed 2026-10-21 on [#19](https://github.com/DingFong/context-vs-capacity/issues/19)
 - Date: 2026-10-18 · Decided by: Ting-Feng
 - Affects: spec §4.6–§4.8, §5; plan T0, T13–T15, T17
 

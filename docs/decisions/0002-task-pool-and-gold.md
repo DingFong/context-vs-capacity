@@ -1,6 +1,7 @@
 # 0002: Task pool is ContextBench `default` filtered to source == Verified; gold = line ranges
 
 - Status: accepted
+- Team review: open until Wed 2026-10-21 on [#19](https://github.com/DingFong/context-vs-capacity/issues/19)
 - Date: 2026-10-18 · Decided by: Ting-Feng (on Claude's data check)
 - Affects: spec §4.2; src/cvc/tasks.py; data/pool.jsonl, data/subset50.jsonl
 

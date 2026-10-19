@@ -1,6 +1,7 @@
 # 0001: Solver pair is Qwen3-4B-Instruct-2507 + Qwen3-Coder-30B-A3B-Instruct (BF16)
 
 - Status: accepted
+- Team review: open until Wed 2026-10-21 on [#19](https://github.com/DingFong/context-vs-capacity/issues/19)
 - Date: 2026-10-17 · Decided by: Ting-Feng (team review pending)
 - Affects: spec §4.1; plan T5, T13–T15
 

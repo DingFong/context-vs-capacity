@@ -1,6 +1,7 @@
 # 0005: Environment setup is shared: everyone does T0, G1 is a joint session
 
 - Status: accepted
+- Team review: open until Wed 2026-10-21 on [#19](https://github.com/DingFong/context-vs-capacity/issues/19)
 - Date: 2026-10-19 · Decided by: Ting-Feng
 - Affects: plan T0 and T5 (week of Oct 19), README team table; issues #1, #6
 
