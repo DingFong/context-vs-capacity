@@ -1,0 +1,29 @@
+[project]
+name = "cvc"
+version = "0.1.0"
+description = "Context vs. Capacity: context-acquisition experiments for coding agents"
+readme = "README.md"
+authors = [
+    { name = "Ting-Feng Huang", email = "a890702000@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "datasets>=5.1.0",
+    "transformers>=5.20.1",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.1,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+]
+
+[tool.pytest.ini_options]
+addopts = "-m 'not network and not model'"
+markers = [
+    "network: needs internet (Hugging Face downloads)",
+    "model: loads an ML model",
+]
