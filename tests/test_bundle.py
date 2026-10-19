@@ -107,3 +107,15 @@ def test_json_roundtrip():
         latency_s=1.5, gpu_s=0.25,
     )
     assert bundle_from_json(json.loads(json.dumps(bundle_to_json(b)))) == b
+
+
+def test_pack_reports_dropped_spans():
+    read = reader({"a.py": ["one"]})
+    b = pack_bundle("i", "m", [Span("ghost.py", 1, 2), Span("a.py", 1, 1)], read, ws)
+    assert b.dropped == 1
+    assert ranges(b.spans) == [("a.py", 1, 1)]
+
+
+def test_dedupe_keeps_matching_content():
+    out = dedupe_ranked([Span("a.py", 1, 3, "a\nb\nc"), Span("a.py", 2, 4, "b\nc\nd")])
+    assert [(s.start_line, s.end_line, s.content) for s in out] == [(1, 3, "a\nb\nc"), (4, 4, "d")]

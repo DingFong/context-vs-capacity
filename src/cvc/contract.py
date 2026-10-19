@@ -4,12 +4,14 @@
         --out runs/stage1/<name>.ranked.jsonl
 
 Each line: {"instance_id", "spans": [{file, start_line, end_line}, ...], "latency_s", "gpu_s"}.
-Spans are ranked best-first and unbounded; any "content" is ignored, because the shared
-packer re-reads text from the source file. Offline indexing cost goes to
-runs/stage1/<name>.offline.json.
+Spans are ranked best-first and unbounded, with `file` relative to the repo root. Any
+"content" is ignored, because the shared packer re-reads text from the source file.
+Offline indexing cost goes to runs/stage1/<name>.offline.json.
 """
 
 from __future__ import annotations
+
+import posixpath
 
 
 def _require(cond: bool, key: str, why: str) -> None:
@@ -30,7 +32,13 @@ def validate_ranked_line(d: dict) -> None:
         ok = isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0
         _require(ok, key, "missing, not a number, or negative")
     for i, s in enumerate(d["spans"]):
-        _require(isinstance(s.get("file"), str) and s["file"] != "", f"spans[{i}].file", "missing")
+        f = s.get("file")
+        _require(isinstance(f, str) and f != "", f"spans[{i}].file", "missing")
+        rel = posixpath.normpath(f)
+        _require(
+            not rel.startswith("/") and rel != ".." and not rel.startswith("../"),
+            f"spans[{i}].file", "must be relative to the repo root",
+        )
         start, end = s.get("start_line"), s.get("end_line")
         _require(_is_int(start) and start >= 1, f"spans[{i}].start_line", "must be an int >= 1")
         _require(_is_int(end), f"spans[{i}].end_line", "must be an int")

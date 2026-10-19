@@ -23,7 +23,9 @@ def pred(instance_id="astropy__astropy-12907", **overrides):
 
 
 def test_valid_line_passes(tmp_path):
-    validate_predictions(write(tmp_path, pred(), pred(model_patch="")), EXPECTED)
+    validate_predictions(
+        write(tmp_path, pred(), pred("django__django-11099", model_patch="")), EXPECTED
+    )
 
 
 def test_missing_model_patch_raises(tmp_path):
@@ -36,3 +38,20 @@ def test_contextbench_id_rejected(tmp_path):
     line = pred("SWE-Bench-Verified__python__maintenance__bugfix__8adb3e00")
     with pytest.raises(ValueError, match="instance_id"):
         validate_predictions(write(tmp_path, line), EXPECTED)
+
+
+def test_empty_file_raises(tmp_path):
+    with pytest.raises(ValueError, match="no predictions"):
+        validate_predictions(write(tmp_path), EXPECTED)
+
+
+def test_duplicate_ids_raise(tmp_path):
+    with pytest.raises(ValueError, match="duplicate"):
+        validate_predictions(write(tmp_path, pred(), pred()), EXPECTED)
+
+
+def test_require_all_flags_missing_ids(tmp_path):
+    path = write(tmp_path, pred())
+    validate_predictions(path, EXPECTED)
+    with pytest.raises(ValueError, match="django__django-11099"):
+        validate_predictions(path, EXPECTED, require_all=True)

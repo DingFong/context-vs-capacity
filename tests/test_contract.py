@@ -29,6 +29,8 @@ def with_span(**span):
         (with_span(start_line=10, end_line=9), "start_line"),
         (with_span(start_line=0), "start_line"),
         ({**good(), "latency_s": -1.0}, "latency_s"),
+        (with_span(file="/abs/wt-ab12/django/x.py"), "file"),
+        (with_span(file="../outside.py"), "file"),
     ],
 )
 def test_bad_lines_raise_naming_the_key(line, bad_key):

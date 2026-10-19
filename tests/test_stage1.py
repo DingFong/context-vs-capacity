@@ -32,5 +32,12 @@ def test_empty_pred_zero():
 
 
 def test_useful_per_token():
+    # spec 4.5: gold-overlapping tokens / bundle tokens; "### a.py:1-2" header is 2 tokens
     pred = [Span("a.py", 1, 2, "x y\nz")]
-    assert useful_per_token(pred, [Span("a.py", 1, 1)], ws) == pytest.approx(2 / 3)
+    assert useful_per_token(pred, [Span("a.py", 1, 1)], ws) == pytest.approx(2 / 5)
+
+
+def test_useful_per_token_counts_headers():
+    pred = [Span("a.py", n, n, "x") for n in range(1, 11)]
+    gold = [Span("a.py", n, n) for n in range(1, 6)]
+    assert useful_per_token(pred, gold, ws) == pytest.approx(5 / 30)

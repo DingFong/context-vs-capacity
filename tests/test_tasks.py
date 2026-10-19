@@ -1,11 +1,13 @@
 import dataclasses
 import json
 import subprocess
+import threading
 from collections import Counter
 
 import pytest
 
 from cvc.tasks import (
+    DATASET_REVISION,
     IssueInput,
     Task,
     load_issues,
@@ -125,3 +127,41 @@ def test_pool_shape():
     pool = load_pool()
     print(f"verified rows={len(verified)} pool={len(pool)}")
     assert len(pool) == len(verified) == 313
+
+
+def test_load_rows_pins_revision(monkeypatch):
+    seen = {}
+
+    def fake_load_dataset(name, config, split, revision=None):
+        seen.update(name=name, config=config, revision=revision)
+        return []
+
+    monkeypatch.setattr("datasets.load_dataset", fake_load_dataset)
+    load_rows()
+    assert seen["revision"] == DATASET_REVISION
+    assert len(DATASET_REVISION) == 40
+
+
+def test_repo_at_parallel_first_use(local_repo, tmp_path):
+    src, sha = local_repo
+    errors = []
+
+    def use():
+        try:
+            with repo_at(str(src), sha, tmp_path / "repos") as path:
+                assert (path / "a.py").exists()
+        except Exception as e:  # noqa: BLE001 - collected and asserted below
+            errors.append(e)
+
+    threads = [threading.Thread(target=use) for _ in range(4)]
+    for th in threads:
+        th.start()
+    for th in threads:
+        th.join()
+    assert errors == []
+
+
+def test_git_failure_reports_stderr(tmp_path):
+    with pytest.raises(RuntimeError, match="fatal"):
+        with repo_at(str(tmp_path / "no-such-repo"), "0" * 40, tmp_path / "repos"):
+            pass

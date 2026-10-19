@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import random
 import shutil
 import subprocess
@@ -16,6 +17,8 @@ from typing import Callable, Generator, Iterable
 from cvc.bundle import Span, norm_path
 
 DATASET = "Contextbench/ContextBench"
+# Pinned so every machine sees the same tasks and gold (HF commit of 2026-01-23).
+DATASET_REVISION = "c2855792b006af41c67202d33883fb9d46362853"
 
 
 @dataclass(frozen=True)
@@ -58,7 +61,7 @@ def tasks_from_rows(rows: Iterable[dict]) -> list[Task]:
 def load_rows(config: str = "default") -> list[dict]:
     from datasets import load_dataset
 
-    return list(load_dataset(DATASET, config, split="train"))
+    return list(load_dataset(DATASET, config, split="train", revision=DATASET_REVISION))
 
 
 def load_pool(config: str = "default", source: str = "Verified") -> list[Task]:
@@ -94,7 +97,26 @@ def load_issues(path: Path) -> list[IssueInput]:
 
 
 def _git(*args: str, cwd: Path | None = None) -> None:
-    subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True)
+    r = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
+    if r.returncode != 0:
+        raise RuntimeError(f"git {' '.join(args)} failed: {r.stderr.strip()}")
+
+
+def _ensure_bare_clone(repo_url: str, bare: Path) -> None:
+    """Clone into a temp dir, then rename into place: concurrent first use is safe and a
+    killed clone never leaves a half-written cache behind."""
+    if bare.exists():
+        return
+    tmp = Path(tempfile.mkdtemp(prefix=".clone-", dir=bare.parent))
+    try:
+        _git("clone", "--bare", "--quiet", repo_url, str(tmp / "repo.git"))
+        try:
+            os.rename(tmp / "repo.git", bare)
+        except OSError:
+            if not bare.exists():
+                raise  # lost no race; a real failure
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 @contextmanager
@@ -106,8 +128,7 @@ def repo_at(repo_url: str, base_commit: str, repos_dir: Path) -> Generator[Path]
     repos_dir.mkdir(parents=True, exist_ok=True)
     name = repo_url.rstrip("/").removesuffix(".git").replace("/", "_").replace(":", "_")
     bare = repos_dir / f"{name}.git"
-    if not bare.exists():
-        _git("clone", "--bare", "--quiet", repo_url, str(bare))
+    _ensure_bare_clone(repo_url, bare)
     work = Path(tempfile.mkdtemp(prefix="wt-", dir=repos_dir))
     _git("worktree", "add", "--detach", "--force", str(work), base_commit, cwd=bare)
     try:

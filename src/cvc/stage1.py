@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
-from cvc.bundle import CountTokens, Span, norm_path
+from cvc.bundle import CountTokens, Span, dedupe_ranked, norm_path, render_span
 
 
 class PRF(NamedTuple):
@@ -36,12 +36,18 @@ def line_scores(pred: list[Span], gold: list[Span]) -> PRF:
 
 
 def useful_per_token(pred: list[Span], gold: list[Span], count_tokens: CountTokens) -> float:
-    """Tokens on predicted lines that are gold, divided by all predicted tokens."""
-    text: dict[tuple[str, int], str] = {}
-    for s in pred:
-        for n, line in zip(range(s.start_line, s.end_line + 1), s.content.split("\n")):
-            text.setdefault((norm_path(s.file), n), line)
+    """Gold-overlapping tokens divided by bundle tokens (spec 4.5).
+
+    The denominator is the rendered bundle, headers included, so methods that return
+    many short spans pay for their headers. Duplicate lines count once.
+    """
+    spans = dedupe_ranked(pred)
+    total = count_tokens("".join(render_span(s) for s in spans))
     gold_lines = _lines(gold)
-    total = sum(count_tokens(t) for t in text.values())
-    useful = sum(count_tokens(t) for key, t in text.items() if key in gold_lines)
+    useful = sum(
+        count_tokens(line)
+        for s in spans
+        for n, line in zip(range(s.start_line, s.end_line + 1), s.content.split("\n"))
+        if (s.file, n) in gold_lines
+    )
     return useful / total if total else 0.0

@@ -1,6 +1,8 @@
 *.pdf
 .DS_Store
-data/
+data/*
+!data/pool.jsonl
+!data/subset50.jsonl
 runs/
 .venv/
 __pycache__/
