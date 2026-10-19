@@ -1,4 +1,4 @@
-"""BM25 keyword retrieval, a Stage-1-only reference. Owner: Byeolah. Plan task T6, issue #7.
+"""BM25 keyword retrieval, a Stage-1-only reference. Owner: Byeolah. Plan task T7, issue #7.
 
 Rank chunks of the repo by BM25 against the issue text. The library is declared in the `bm25`
 dependency group: `uv sync --group bm25`. Your call, and write it here when decided: chunk
@@ -20,7 +20,7 @@ def retrieve(issue: IssueInput, repo: Path) -> list[dict]:
     `file` is relative to the repo root; lines are 1-based and inclusive. Return
     (spans, gpu_seconds) instead if this method used a GPU.
     """
-    raise NotImplementedError("T6: implement retrieve()")
+    raise NotImplementedError("T7: implement retrieve()")
 
 
 if __name__ == "__main__":

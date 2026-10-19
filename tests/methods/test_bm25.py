@@ -1,11 +1,11 @@
-"""T6 BM25. Pending until retrieve() exists; then delete the `pending` marker."""
+"""T7 BM25. Pending until retrieve() exists; then delete the `pending` marker."""
 
 import pytest
 
 from cvc.contract import validate_ranked_line
 from cvc.methods.bm25 import retrieve
 
-pending = pytest.mark.xfail(raises=NotImplementedError, strict=True, reason="T6 pending: once retrieve() works, delete this `pending` marker")
+pending = pytest.mark.xfail(raises=NotImplementedError, strict=True, reason="T7 pending: once retrieve() works, delete this `pending` marker")
 
 
 @pending

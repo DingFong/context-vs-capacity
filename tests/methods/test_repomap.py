@@ -1,11 +1,11 @@
-"""T8 RepoMap. Pending until retrieve() exists; then delete the `pending` marker."""
+"""T9 RepoMap. Pending until retrieve() exists; then delete the `pending` marker."""
 
 import pytest
 
 from cvc.contract import validate_ranked_line
 from cvc.methods.repomap import retrieve
 
-pending = pytest.mark.xfail(raises=NotImplementedError, strict=True, reason="T8 pending: once retrieve() works, delete this `pending` marker")
+pending = pytest.mark.xfail(raises=NotImplementedError, strict=True, reason="T9 pending: once retrieve() works, delete this `pending` marker")
 
 
 @pending

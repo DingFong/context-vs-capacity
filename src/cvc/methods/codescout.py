@@ -1,4 +1,4 @@
-"""CodeScout-4B explorer turned into a bundle. Owner: Ting-Feng. Plan task T9, issue #10.
+"""CodeScout-4B explorer turned into a bundle. Owner: Ting-Feng. Plan task T10, issue #10.
 
 Run the CodeScout fork (adityasoni9998/benchmarks@agentic_code_search, benchmarks/agentic_code_search)
 with OpenHands/CodeScout-4B served by vLLM, then turn its predicted files/modules/functions into
@@ -22,7 +22,7 @@ def retrieve(issue: IssueInput, repo: Path) -> list[dict]:
     `file` is relative to the repo root; lines are 1-based and inclusive. Return
     (spans, gpu_seconds) instead if this method used a GPU.
     """
-    raise NotImplementedError("T9: implement retrieve()")
+    raise NotImplementedError("T10: implement retrieve()")
 
 
 if __name__ == "__main__":

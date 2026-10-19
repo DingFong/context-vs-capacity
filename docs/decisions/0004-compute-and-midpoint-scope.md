@@ -3,7 +3,7 @@
 - Status: accepted
 - Team review: open until Wed 2026-10-21 on [#19](https://github.com/DingFong/context-vs-capacity/issues/19)
 - Date: 2026-10-18 · Decided by: Ting-Feng
-- Affects: spec §4.6–§4.8, §5; plan T0, T13–T15, T17
+- Affects: spec §4.6–§4.8, §5; plan T1, T14–T16, T18
 
 ## Context
 About $400 of course GCP credit; Insomnia is free but has no Docker and a 150k-file quota. The guidelines invalidate comparisons across hardware.

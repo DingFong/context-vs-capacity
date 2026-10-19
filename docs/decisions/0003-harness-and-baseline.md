@@ -3,7 +3,7 @@
 - Status: accepted
 - Team review: open until Wed 2026-10-21 on [#19](https://github.com/DingFong/context-vs-capacity/issues/19)
 - Date: 2026-10-18 · Decided by: Ting-Feng
-- Affects: spec §4.3, §4.7, §4.8; plan T5, T6, T11, T15
+- Affects: spec §4.3, §4.7, §4.8; plan T6, T7, T12, T16
 
 ## Context
 Reproducing CodeScout needs its harness; the environment is the top project risk. Stage 1 also needs an independent budget-matched reference.

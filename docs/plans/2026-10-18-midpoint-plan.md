@@ -33,7 +33,7 @@ Agent runs use the OpenHands benchmarks fork that CodeScout used: `swebench-infe
 - **Harness:** OpenHands, with 128K context and at most 100 steps. The timebox is 3 working days from GPU availability; the fallback is mini-swe-agent.
 - **Serving fairness:** any context cap or FP8 KV cache adopted in G2 applies to **both** solvers. FP8 weights for the 30B are reported as a quantized-deployment deviation. Every run logs its full serving configuration.
 - **Hardware:** every timed measurement runs on one GPU type, GCP `a2-ultragpu-1g` (1× A100 80GB).
-- **No gold leakage:** gold patches and gold context are used only by evaluation and by the oracle conditions. Methods never see them; `IssueInput` in Task 2 enforces this.
+- **No gold leakage:** gold patches and gold context are used only by evaluation and by the oracle conditions. Methods never see them; `IssueInput` in Task 3 enforces this.
 - **Runs:** each task–configuration pair runs once, with model-recommended decoding and a fixed seed (`seed=0`).
 - **Data:** the pool is `Contextbench/ContextBench`, config `default`, filtered to `source == "Verified"` (313 Python tasks; `contextbench_verified` mixes sources and is not used). Stage 2 uses N ≥ 50 tasks. Tasks are identified to SWE-bench by `original_inst_id`.
 - **Pinned stack:** everyone uses one stack: `uv.lock` for `cvc`, plus the fork's pinned `vllm==0.10.2`. Python only.
@@ -47,11 +47,11 @@ Agent runs use the OpenHands benchmarks fork that CodeScout used: `swebench-infe
 
 ## Review Focus
 
-1. **A task whose `gold_context` is an empty list (`"[]"`)** is excluded from the pool when it loads. Scoring never divides by zero. (Task 2)
-2. **A single ranked span bigger than the remaining budget** is cut to the lines that fit, using text re-read from the source file. A bundle never exceeds 8192 tokens. (Task 1)
-3. **A method returns overlapping or duplicate ranges.** Each line is kept once, at its highest rank, so tokens and precision are never double-counted. (Tasks 1 and 3)
-4. **Equivalent paths with different prefixes** (`./astropy/x.py` vs. `astropy/x.py`) compare as the same file. (Task 3)
-5. **An agent run that crashes, times out, or hits 100 steps without a patch** counts as *unresolved*. Its cost is still recorded, both in GPU-seconds and in billed time. (Task 12)
+1. **A task whose `gold_context` is an empty list (`"[]"`)** is excluded from the pool when it loads. Scoring never divides by zero. (Task 3)
+2. **A single ranked span bigger than the remaining budget** is cut to the lines that fit, using text re-read from the source file. A bundle never exceeds 8192 tokens. (Task 2)
+3. **A method returns overlapping or duplicate ranges.** Each line is kept once, at its highest rank, so tokens and precision are never double-counted. (Tasks 2 and 4)
+4. **Equivalent paths with different prefixes** (`./astropy/x.py` vs. `astropy/x.py`) compare as the same file. (Task 4)
+5. **An agent run that crashes, times out, or hits 100 steps without a patch** counts as *unresolved*. Its cost is still recorded, both in GPU-seconds and in billed time. (Task 13)
 
 ## Who does what, week by week
 
@@ -59,23 +59,23 @@ Roles follow the proposal, rebalanced so that Ting-Feng is not the only person o
 
 | Week | Ting-Feng | Byeolah | Siri | Victor |
 |---|---|---|---|---|
-| Oct 19–25 | T1–T4 shared core (done). T0 own access. T5 G1 joint session (joins if possible) | T0 own access. **T5 G1 joint session (drives)**. T6 BM25 | T0 own access. T5 G1 session. T7 semantic. T16 reading split | T0 own access. T5 G1 session. T8 RepoMap |
-| Oct 26–Nov 1 | T9 CodeScout. **T13 G2** | T11 trajectory spans. T12 cost | T7 finish. T16 taxonomy | T8 finish. **T10 runner and Insomnia job** |
-| Nov 2–8 | **T14 G3**. T15 (`oracle-loc`) | T15 (`tool`) | T16 literature table. T17 report | T17 report |
-| **Nov 9** | Midpoint report (T17), all members | | | |
+| Oct 19–25 | T2–T5 shared core (done). T1 own access. T6 G1 joint session (joins if possible) | T1 own access. **T6 G1 joint session (drives)**. T7 BM25 | T1 own access. T6 G1 session. T8 semantic. T17 reading split | T1 own access. T6 G1 session. T9 RepoMap |
+| Oct 26–Nov 1 | T10 CodeScout. **T14 G2** | T12 trajectory spans. T13 cost | T8 finish. T17 taxonomy | T9 finish. **T11 runner and Insomnia job** |
+| Nov 2–8 | **T15 G3**. T16 (`oracle-loc`) | T16 (`tool`) | T17 literature table. T18 report | T18 report |
+| **Nov 9** | Midpoint report (T18), all members | | | |
 
 ---
 
-### Task 0: Access and accounts — everyone (own accounts; quota by whoever has GCP credit, decision 0005), Oct 19–25
+### Task 1: Access and accounts — everyone (own accounts; quota by whoever has GCP credit, decision 0005), Oct 19–25
 
 - [ ] **Step 1:** Request GCP quotas: `GPUS_ALL_REGIONS` = 1, `NVIDIA_A100_80GB_GPUS` = 1 in `us-central1` and `us-east5`, and one L4. The project must be on the course-credit billing account. Create a GCS bucket for `runs/`.
   Verify: `gcloud compute regions describe us-central1 --format=json | grep -A2 A100_80GB` shows `"limit": 1.0`.
 - [ ] **Step 2:** Find the Insomnia account email. Run `ssh <UNI>@insomnia.rcs.columbia.edu`, then `sinfo -o "%P %G" | sort -u`. The output goes into `infra/insomnia/NOTES.md`.
-- [ ] **Step 3:** Create a shared GCP dev VM with an L4 and Docker installed (`docker run hello-world` succeeds) and add teammates via IAM. Creating the GitHub repo is Ting-Feng's call; T1 only initializes it locally.
-- [ ] **Step 4 (before T13):** Create a 200GB `pd-balanced` persistent disk in the A100 zone. On a cheap CPU VM, pull the SWE-bench images for the 50 subset tasks onto it, then attach it to the A100 VM.
+- [ ] **Step 3:** Create a shared GCP dev VM with an L4 and Docker installed (`docker run hello-world` succeeds) and add teammates via IAM. Creating the GitHub repo is Ting-Feng's call; T2 only initializes it locally.
+- [ ] **Step 4 (before T14):** Create a 200GB `pd-balanced` persistent disk in the A100 zone. On a cheap CPU VM, pull the SWE-bench images for the 50 subset tasks onto it, then attach it to the A100 VM.
   Verify: `docker images | grep -c sweb.eval` prints `50`.
 
-### Task 1: Repo skeleton and bundle core — Ting-Feng
+### Task 2: Repo skeleton and bundle core — Ting-Feng
 
 **Files:**
 - Create: `pyproject.toml`, `.gitignore` (`*.pdf`, `data/`, `runs/`, `.venv/`), `reports/PROGRESS.md`, `src/cvc/__init__.py`, `src/cvc/bundle.py`
@@ -112,7 +112,7 @@ Roles follow the proposal, rebalanced so that Ting-Feng is not the only person o
   ```
   Then append a line to `reports/PROGRESS.md`.
 
-### Task 2: Task pool, subset and repo access — Ting-Feng
+### Task 3: Task pool, subset and repo access — Ting-Feng
 
 **Files:** Create `src/cvc/tasks.py`, `scripts/build_pool.py`. Test: `tests/test_tasks.py`.
 
@@ -140,7 +140,7 @@ Roles follow the proposal, rebalanced so that Ting-Feng is not the only person o
   ```
   Update PROGRESS.
 
-### Task 3: Stage 1 scoring — Ting-Feng
+### Task 4: Stage 1 scoring — Ting-Feng
 
 **Files:** Create `src/cvc/stage1.py`. Test: `tests/test_stage1.py`.
 
@@ -163,7 +163,7 @@ Roles follow the proposal, rebalanced so that Ting-Feng is not the only person o
 
 Symbol-level (block) scoring is deferred to the post-midpoint plan.
 
-### Task 4: Method contract and validator — Ting-Feng (applies to Tasks 6–9)
+### Task 5: Method contract and validator — Ting-Feng (applies to Tasks 7–10)
 
 Each method is `python -m cvc.methods.<name> --pool data/pool.jsonl --repos-dir <dir> --out runs/stage1/<name>.ranked.jsonl`. It writes one line per task: `{"instance_id", "spans": [{file, start_line, end_line}, ...] (ranked, unbounded; content optional and ignored), "latency_s", "gpu_s"}`. Offline indexing is timed separately and written to `runs/stage1/<name>.offline.json`. Methods read only `IssueInput` and the repo, through `repo_at`. A method may live in its own uv environment.
 
@@ -173,7 +173,7 @@ Each method is `python -m cvc.methods.<name> --pool data/pool.jsonl --repos-dir 
 - [ ] Write the tests first. Each of these raises: a missing `spans`; `start_line > end_line`; `start_line < 1`; negative `latency_s`. A line without `content` passes.
 - [ ] Implement it and run `uv run pytest tests/test_contract.py -v` (expected: PASS). Commit with explicit `git add`, update PROGRESS, and tell the team the shared interface is ready.
 
-### Task 5: Gate G1, harness spike — joint session, Byeolah drives (decision 0005), timebox 3 working days
+### Task 6: Gate G1, harness spike — joint session, Byeolah drives (decision 0005), timebox 3 working days
 
 **Files:**
 - Create: `infra/RUNBOOK.md` (exact commands, as they were run), `src/cvc/predictions.py`, `reports/g1.md`
@@ -203,10 +203,10 @@ Each method is `python -m cvc.methods.<name> --pool data/pool.jsonl --repos-dir 
   Verify:
   - `validate_predictions` passes on the converted predictions.
   - The official report lists the id under either resolved or unresolved. An unresolved result still counts as a PASS for G1.
-- [ ] **Step 5:** Copy one full trajectory to `tests/fixtures/openhands_traj.json` for Task 11. Write `reports/g1.md` with PASS or FAIL, the wall time, and the paths of the infer output and the report.
+- [ ] **Step 5:** Copy one full trajectory to `tests/fixtures/openhands_traj.json` for Task 12. Write `reports/g1.md` with PASS or FAIL, the wall time, and the paths of the infer output and the report.
 - [ ] **Step 6:** If it is not PASS by the end of day 3, switch to mini-swe-agent with Docker, repeat Steps 3–5, and record the switch in spec §7. Commit with `git add infra/RUNBOOK.md src/cvc/predictions.py tests/test_predictions.py tests/fixtures/openhands_traj.json reports/g1.md` and update PROGRESS.
 
-### Task 6: BM25 (Stage-1-only reference) — Byeolah
+### Task 7: BM25 (Stage-1-only reference) — Byeolah
 
 **Files:** Create `src/cvc/methods/bm25.py`. Test: `tests/methods/test_bm25.py`, using `tinyrepo`.
 
@@ -215,7 +215,7 @@ Each method is `python -m cvc.methods.<name> --pool data/pool.jsonl --repos-dir 
   - `test_output_matches_contract`: calls `validate_ranked_line`.
 - [ ] Implement BM25Okapi over code chunks, with the issue text as the query; the chunking and the tokenizer are the builder's call, recorded in the docstring. Watch them PASS. Commit with explicit `git add`.
 
-### Task 7: Semantic retrieval — Siri
+### Task 8: Semantic retrieval — Siri
 
 Files: `src/cvc/methods/semantic.py` and `tests/methods/test_semantic.py`.
 - [ ] Run `uv sync --group semantic`. The default model is `Qwen/Qwen3-Embedding-0.6B`; the size is the builder's call, recorded in the docstring.
@@ -224,7 +224,7 @@ Files: `src/cvc/methods/semantic.py` and `tests/methods/test_semantic.py`.
   - `test_output_matches_contract`.
 - [ ] Build the index offline per (repo, base_commit) and record its time and disk size in `semantic.offline.json`. Commit with explicit `git add`.
 
-### Task 8: RepoMap — Victor
+### Task 9: RepoMap — Victor
 
 Files: `src/cvc/methods/repomap.py` and `tests/methods/test_repomap.py`. RepoMap runs in its own environment (`aider-chat==0.86.2`); see the recipe in `repomap.py`.
 - [ ] Use `aider.repomap.RepoMap` with `map_tokens=8192`, passing the identifiers and file names mentioned in the issue as `mentioned_idents` and `mentioned_fnames`. Output each map entry as a line range in the source file.
@@ -235,7 +235,7 @@ Files: `src/cvc/methods/repomap.py` and `tests/methods/test_repomap.py`. RepoMap
 
   Commit with explicit `git add`.
 
-### Task 9: CodeScout adapter — Ting-Feng
+### Task 10: CodeScout adapter — Ting-Feng
 
 **Files:** Create `src/cvc/methods/codescout.py`. Test: `tests/methods/test_codescout.py`, with fixture `tests/fixtures/codescout_out.json`.
 
@@ -249,7 +249,7 @@ Files: `src/cvc/methods/repomap.py` and `tests/methods/test_repomap.py`. RepoMap
 - [ ] **Step 3:** Implement `locations_to_spans(locs: dict, repo_dir: Path) -> list[Span]` and the CLI. Run `uv run pytest tests/methods/test_codescout.py -v`. Expected: PASS.
 - [ ] **Step 4:** Compute the file-level F1 against the files in each gold patch (the `diff --git a/<path>` lines) and compare it with the reported **68.52**. Record the result in `reports/codescout_vs_paper.md`. Commit with explicit `git add`.
 
-### Task 10: Stage 1 runner and Insomnia job — Victor (Ting-Feng reviews)
+### Task 11: Stage 1 runner and Insomnia job — Victor (Ting-Feng reviews)
 
 **Files:** Create `scripts/pack_and_score.py`, `infra/insomnia/stage1.sbatch`. Test: `tests/test_pack_and_score.py`.
 
@@ -264,16 +264,16 @@ Files: `src/cvc/methods/repomap.py` and `tests/methods/test_repomap.py`. RepoMap
   Verify: the summary has rows for `bm25`, `semantic`, `repomap` and `codescout`.
   Commit with `git add scripts/pack_and_score.py infra/insomnia tests/test_pack_and_score.py reports/stage1_summary.csv`.
 
-### Task 11: Viewed spans from trajectories (Stage 1 for `tool`) — Byeolah
+### Task 12: Viewed spans from trajectories (Stage 1 for `tool`) — Byeolah
 
-Files: `src/cvc/trajectories.py` and `tests/test_trajectories.py`, using the fixture from Task 5.
+Files: `src/cvc/trajectories.py` and `tests/test_trajectories.py`, using the fixture from Task 6.
 - [ ] Write the tests first:
   - `test_extracts_file_views`: viewing a whole file counts as all of its lines.
   - `test_ignores_failed_commands`
 - [ ] Implement `viewed_spans(traj_path: Path) -> list[Span]`, covering file-read actions and `cat`, `sed -n`, `head` and `rg -n`. Watch the tests PASS. Commit with explicit `git add`.
-- [ ] In `scripts/pack_and_score.py` (created by T10), report the `tool` rows per solver, **unbudgeted** and labeled as such (spec §4.3).
+- [ ] In `scripts/pack_and_score.py` (created by T11), report the `tool` rows per solver, **unbudgeted** and labeled as such (spec §4.3).
 
-### Task 12: Cost accounting and budget extrapolation — Byeolah
+### Task 13: Cost accounting and budget extrapolation — Byeolah
 
 **Files:** Create `src/cvc/cost.py`, `scripts/estimate_budget.py`. Test: `tests/test_cost.py`.
 
@@ -291,7 +291,7 @@ Files: `src/cvc/trajectories.py` and `tests/test_trajectories.py`, using the fix
   - `test_extrapolate`: `{"4b": 0.05, "30b": 0.15}` VM-hours per run, N=50, 6 conditions per solver, at $5/h, gives (60.0, 300.0).
 - [ ] **Step 2:** FAIL, then implement, then run `uv run pytest tests/test_cost.py -v`. Expected: PASS. Commit with explicit `git add`.
 
-### Task 13: Gate G2, 30B serving — Ting-Feng (needs the A100 80GB)
+### Task 14: Gate G2, 30B serving — Ting-Feng (needs the A100 80GB)
 
 - [ ] **Step 1:** Run `vllm serve Qwen/Qwen3-Coder-30B-A3B-Instruct --max-model-len 131072 --gpu-memory-utilization 0.92 --seed 0`. Record the log line `Maximum concurrency for 131072 tokens per request: X`.
 - [ ] **Step 2: Stress test.** Send one request with a prompt of at least 120,000 tokens (concatenated repo files) and `max_tokens=512`.
@@ -304,12 +304,12 @@ Files: `src/cvc/trajectories.py` and `tests/test_trajectories.py`, using the fix
   - Update spec §4.7 accordingly.
 - [ ] **Step 5:** Write `reports/g2.md` with the serving configurations, the log excerpts and the evidence paths. Commit it.
 
-### Task 14: Gate G3, budget pilot — Ting-Feng
+### Task 15: Gate G3, budget pilot — Ting-Feng
 
 - [ ] **Step 1:** Run 5 subset tasks × 2 solvers × {`tool`, `oracle`}, at the configuration and concurrency from G2. `oracle` is the gold-context bundle, so this step does not depend on any Stage 1 method. Log each run as a `RunRecord`, and log the VM's total wall time.
 - [ ] **Step 2:** Run `uv run python scripts/estimate_budget.py --records runs/g3/records.jsonl --n-tasks 50 --price 5.0`. PASS means projected USD ≤ 0.8 × the remaining credit, read from the GCP billing page. Write `reports/g3.md` with the projection, the chosen N and the evidence. If it fails, apply spec §4.8's fallbacks in order. Commit.
 
-### Task 15: E1 reproduction pilot for the 4B — Byeolah (`tool`) + Ting-Feng (`oracle-loc`)
+### Task 16: E1 reproduction pilot for the 4B — Byeolah (`tool`) + Ting-Feng (`oracle-loc`)
 
 - [ ] **Step 1:** Run the 4B on all 50 subset tasks under `tool` and under `oracle-loc`. Gold locations come from `OpenHands/SWE-bench_Verified-locagent` or the fork's `gt_location.jsonl`, and go into the prompt through the fork's CodeScout §6.1 path.
 - [ ] **Step 2:** Score both with `swebench-eval`, check them with `validate_predictions`, then build `RunRecord`s and run `aggregate`.
@@ -320,19 +320,19 @@ Files: `src/cvc/trajectories.py` and `tests/test_trajectories.py`, using the fix
 
   Commit.
 
-### Task 16: Taxonomy and literature table — Siri leads, everyone reads
+### Task 17: Taxonomy and literature table — Siri leads, everyone reads
 
 - [ ] Split the core papers by Oct 21: ReAct, SWE-agent, SWE-bench (BM25 baseline), Agent Retrieval Bench, ContextBench, Aider RepoMap, RepoGraph, CodeScout and FastContext.
 - [ ] Write `paper/taxonomy.md`: categories, core papers placed in each, and how the categories relate.
 - [ ] Write `paper/lit_table.md`, with columns: design choices, assumptions, reported results, limitations. Commit by Nov 6.
 
-### Task 17: Midpoint report — everyone, due Nov 9
+### Task 18: Midpoint report — everyone, due Nov 9
 
 - [ ] Write `paper/midpoint.md`, covering:
-  - the taxonomy (T16)
-  - `reports/stage1_summary.csv` with CIs (T10, T11)
-  - the E1 4B sanity check (T15)
-  - the gate outcomes (T5, T13, T14)
+  - the taxonomy (T17)
+  - `reports/stage1_summary.csv` with CIs (T11, T12)
+  - the E1 4B sanity check (T16)
+  - the gate outcomes (T6, T14, T15)
   - the plan to Dec 14
 
   Each member reviews it before submission.

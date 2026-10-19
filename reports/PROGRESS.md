@@ -2,9 +2,11 @@
 
 One line per finished task: task id, commit SHA, test command, result.
 
-- T1 b837469 — uv run pytest → 13 passed; -m network test_tokenizer → 1 passed (tokenizers identical)
-- T2 73c1405 — uv run pytest → 21 passed; -m network test_pool_shape → passed (pool=313)
-- T3 34ca2ff — uv run pytest → 26 passed
-- T4 cf10ea1 — uv run pytest → 31 passed
-- T5 step 1 8feea08 — uv run pytest → 34 passed, 2 deselected in 0.31s; G1 run pending (GCP)
+Task numbers were shifted by +1 on 2026-10-19 so that task Tn is issue #n. Commit messages before that date use the old numbers.
+
+- T2 b837469 — uv run pytest → 13 passed; -m network test_tokenizer → 1 passed (tokenizers identical)
+- T3 73c1405 — uv run pytest → 21 passed; -m network test_pool_shape → passed (pool=313)
+- T4 34ca2ff — uv run pytest → 26 passed
+- T5 cf10ea1 — uv run pytest → 31 passed
+- T6 step 1 8feea08 — uv run pytest → 34 passed, 2 deselected in 0.31s; G1 run pending (GCP)
 - review fixes b9a5ef4 — uv run pytest → 45 passed; -m network → 2 passed

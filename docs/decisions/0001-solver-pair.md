@@ -3,7 +3,7 @@
 - Status: accepted
 - Team review: open until Wed 2026-10-21 on [#19](https://github.com/DingFong/context-vs-capacity/issues/19)
 - Date: 2026-10-17 · Decided by: Ting-Feng (team review pending)
-- Affects: spec §4.1; plan T5, T13–T15
+- Affects: spec §4.1; plan T6, T14–T16
 
 ## Context
 The proposal's Qwen2.5-Coder-3B/7B resolve almost nothing on SWE-bench Verified (7B: 1.8% zero-shot, SWE-Gym), so 50-task comparisons would show no signal.

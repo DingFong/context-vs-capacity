@@ -2,7 +2,7 @@
 
 Exact commands **as they were actually run**, with dates and results. Commands below are planned and marked NOT YET RUN until someone runs them; then replace the plan with what really happened.
 
-## G1: harness spike (plan Task 5, issue #6, joint session, Byeolah drives)
+## G1: harness spike (plan Task 6, issue #6, joint session, Byeolah drives)
 
 **What G1 proves:** our setup can take one SWE-bench task through the whole path: the solver writes a patch, then the official harness scores it. **Pass = an official report that lists the task as resolved or unresolved.** Whether the 4B actually solves it does not matter. Timebox: 3 working days from GPU access, then fall back to mini-swe-agent (decision 0003).
 
@@ -66,4 +66,4 @@ Status: NOT YET RUN
    uv run swebench-eval <infer output.jsonl> --output-file /abs/path/to/context-vs-capacity/runs/g1/results.swebench.jsonl
    # in context-vs-capacity: uv run python -c "from cvc.predictions import validate_predictions; ..."
    ```
-8. Copy one trajectory to `tests/fixtures/openhands_traj.json` (needed by T11) and write `reports/g1.md`: pass or fail, wall time, and the paths above.
+8. Copy one trajectory to `tests/fixtures/openhands_traj.json` (needed by T12) and write `reports/g1.md`: pass or fail, wall time, and the paths above.

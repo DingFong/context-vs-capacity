@@ -1,4 +1,4 @@
-"""T9 CodeScout. Pending until retrieve() exists. The plan's adapter tests
+"""T10 CodeScout. Pending until retrieve() exists. The plan's adapter tests
 (function location -> whole body, keep CodeScout's order, unknown symbol skipped) are added once
 a real fork output is saved as tests/fixtures/codescout_out.json (after gate G1)."""
 
@@ -7,7 +7,7 @@ import pytest
 from cvc.contract import validate_ranked_line
 from cvc.methods.codescout import retrieve
 
-pending = pytest.mark.xfail(raises=NotImplementedError, strict=True, reason="T9 pending: once retrieve() works, delete this `pending` marker")
+pending = pytest.mark.xfail(raises=NotImplementedError, strict=True, reason="T10 pending: once retrieve() works, delete this `pending` marker")
 
 
 @pending

@@ -1,4 +1,4 @@
-"""T7 semantic retrieval. Pending until retrieve() exists; then delete the `pending` marker.
+"""T8 semantic retrieval. Pending until retrieve() exists; then delete the `pending` marker.
 The paraphrase test loads the embedding model, so it is marked `model` (run with -m "model or not model")."""
 
 import pytest
@@ -6,7 +6,7 @@ import pytest
 from cvc.contract import validate_ranked_line
 from cvc.methods.semantic import retrieve
 
-pending = pytest.mark.xfail(raises=NotImplementedError, strict=True, reason="T7 pending: once retrieve() works, delete this `pending` marker")
+pending = pytest.mark.xfail(raises=NotImplementedError, strict=True, reason="T8 pending: once retrieve() works, delete this `pending` marker")
 
 
 @pending

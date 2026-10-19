@@ -1,4 +1,4 @@
-"""Structural retrieval with Aider RepoMap. Owner: Victor. Plan task T8, issue #9.
+"""Structural retrieval with Aider RepoMap. Owner: Victor. Plan task T9, issue #9.
 
 aider-chat pins versions that clash with this project's core dependencies, so RepoMap runs in
 its own environment (envs/ is git-ignored). Tested recipe:
@@ -31,7 +31,7 @@ def retrieve(issue: IssueInput, repo: Path) -> list[dict]:
     `file` is relative to the repo root; lines are 1-based and inclusive. Return
     (spans, gpu_seconds) instead if this method used a GPU.
     """
-    raise NotImplementedError("T8: implement retrieve()")
+    raise NotImplementedError("T9: implement retrieve()")
 
 
 if __name__ == "__main__":
