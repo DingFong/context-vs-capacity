@@ -120,7 +120,7 @@ Your file already exists. Fill in **one function**, `retrieve(issue, repo)`, and
 **What `retrieve` returns:** ranked spans, best first, with no length limit, for example `[{"file": "pkg/mod.py", "start_line": 10, "end_line": 42}, ...]`. Paths are relative to the repo root; lines are 1-based and inclusive. The shared packer later cuts the list to 8,192 tokens and re-reads the text from the source, so do not truncate or paste code yourself. If your method uses a GPU, return `(spans, gpu_seconds)`.
 
 **Workflow:**
-1. `git switch -c t6-bm25` (your task number and method).
+1. `git switch -c t7-bm25` (your task number and method).
 2. Read the docstring at the top of your file: what to build, which choices are yours, how to run it.
 3. Implement `retrieve`. Its tests are already written and marked `pending`. While `retrieve` raises `NotImplementedError` they count as expected failures, so `main` stays green. Once your code works, pytest reports `XPASS(strict)`, which is your cue to delete the `pending` marker. You may add more tests.
 4. Test on the tiny fixture repo (`uv run --group <name> pytest tests/methods/test_<name>.py`; semantic's model test also needs `-m "model or not model"`), then run on the real pool:
@@ -131,7 +131,7 @@ Your file already exists. Fill in **one function**, `retrieve(issue, repo)`, and
 
 ## Working agreements
 
-- **Branches:** one branch per task (`t6-bm25`, …), open a PR, merge to `main` only with `uv run pytest` green. Commit with explicit `git add <paths>`.
+- **Branches:** one branch per task (`t7-bm25`, …), open a PR, merge to `main` only with `uv run pytest` green. Commit with explicit `git add <paths>`.
 - **Other tasks** (T11–T13) add new modules rather than filling in `retrieve()`; their issues name the files.
 - **AI tools** are welcome. Note significant AI help in your PR description, because the paper needs an AI-tool-use statement.
 - **Results:** raw outputs go in `runs/` (git-ignored, back them up); small summaries and gate reports go in `reports/`.
