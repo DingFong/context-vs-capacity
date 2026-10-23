@@ -20,3 +20,6 @@ Stage 2 is capped by the credit; N may stay at 50.
 
 ## Revisit if
 The A100 80GB quota is denied, or G3 projects over 80% of the remaining credit.
+
+## Notes
+- Note (2026-10-22): the ~$400 is 4 members × $100 on separate education billing accounts; the shared project switches billing accounts as each runs out. The decision itself is unchanged.

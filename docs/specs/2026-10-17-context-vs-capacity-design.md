@@ -143,7 +143,7 @@ Each task–configuration pair runs once, using the model-recommended decoding s
     - Home is 50GB with a **150k-file quota**. Keep models and environments in scratch (`/insomnia001/depts/edu/users/<UNI>`) or inside Apptainer images.
     - Nothing is backed up, so sync results to GitHub or Drive.
     - Maintenance falls in the **2nd week of December**, so experiments must finish by the end of November.
-  - **GCP** (about $400 of course credit): Stage 2 timed runs on `a2-ultragpu-1g` (1× A100 80GB, BF16), plus SWE-bench scoring with Docker. Development on an L4.
+  - **GCP** (about $400 of course credit: 4 members × $100 on separate education billing accounts; the shared project switches billing accounts as each runs out): Stage 2 timed runs on `a2-ultragpu-1g` (1× A100 80GB, BF16), plus SWE-bench scoring with Docker. Development on an L4.
     - The A100 80GB costs about $5/hr on demand (about 80 hours of budget) or about $2.2–2.5/hr as a spot instance.
 - **Same-hardware rule:** every timed measurement (Stage 1 timing and all of Stage 2) uses one GPU type.
 - **Budget rule:** see gate G3 (§4.8). The last-resort fallback moves Stage 2 to Insomnia: mini-swe-agent + Apptainer, with the 30B model in its official FP8 checkpoint on an L40S, stated as a limitation. Scoring stays on a cheap GCP CPU VM.

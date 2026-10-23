@@ -32,7 +32,7 @@ Rebuild with `uv run python scripts/build_pool.py`; the output is byte-identical
 | Time per task | seconds, little or no GPU | minutes of a full GPU |
 | Runs | 4 methods × 313 tasks | 2 solvers × 6 conditions × N tasks |
 
-At N = 50, Stage 2 is about 600 agent runs, which we roughly estimate will use most of the ~$400 GCP credit (gate G3 measures it). All 313 tasks would be about 3,750 runs, roughly six times the cost. So Stage 1 carries the statistics, and Stage 2 is a cost profile reported with confidence intervals and paired tests. Gate G3 may raise N if the budget allows.
+At N = 50, Stage 2 is about 600 agent runs, which we roughly estimate will use most of the ~$400 GCP credit, i.e. 4 × $100 (gate G3 measures it). All 313 tasks would be about 3,750 runs, roughly six times the cost. So Stage 1 carries the statistics, and Stage 2 is a cost profile reported with confidence intervals and paired tests. Gate G3 may raise N if the budget allows.
 
 ## Why the 50 tasks come from inside the 313
 

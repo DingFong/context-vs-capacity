@@ -258,7 +258,7 @@ Files: `src/cvc/methods/repomap.py` and `tests/methods/test_repomap.py`. RepoMap
 
 - [ ] **Step 1:** Write the test first. `test_runner_end_to_end`: a fake `ranked.jsonl` plus a 2-task fake pool gives `runs/stage1/<name>.scores.jsonl`, with keys `instance_id`, `file`, `line`, `useful_per_token`, `n_tokens`, `latency_s` and `gpu_s`, and every `n_tokens <= 8192`.
 - [ ] **Step 2:** Implement the runner. It writes `reports/stage1_summary.csv` with the mean and 95% bootstrap CI per method and metric (1,000 resamples, `seed=0`).
-- [ ] **Step 3:** Write `stage1.sbatch` starting from the course template (`--partition=gpu --gres=gpu:1 --time=04:00:00`, `module load cuda`). Keep everything under `/insomnia001/depts/edu/users/<UNI>`, and sync `runs/` to GCS at the end.
+- [ ] **Step 3:** Write `stage1.sbatch` with the settings Siri verified in `infra/insomnia/NOTES.md` (`--partition=burst --account=edu --gres=gpu:1 --time=04:00:00`; the course template's `--partition=gpu` does not exist for our account, `module load cuda`). Keep everything under `/insomnia001/depts/edu/users/<UNI>`, and sync `runs/` to GCS at the end.
   Verify: the job completes on 5 pool tasks.
 - [ ] **Step 4:** Run all methods on the full pool.
   Verify: the summary has rows for `bm25`, `semantic`, `repomap` and `codescout`.
@@ -322,7 +322,7 @@ Files: `src/cvc/trajectories.py` and `tests/test_trajectories.py`, using the fix
 
 ### Task 17: Taxonomy and literature table — Siri leads, everyone reads
 
-- [ ] Split the core papers by Oct 21: ReAct, SWE-agent, SWE-bench (BM25 baseline), Agent Retrieval Bench, ContextBench, Aider RepoMap, RepoGraph, CodeScout and FastContext.
+- [ ] Split the core papers by Oct 21: ReAct, SWE-agent, SWE-bench (BM25 baseline), Agent Retrieval Bench, ContextBench, Aider RepoMap, RepoGraph, CodeScout and FastContext. FastContext was withdrawn from arXiv on Jun 30, 2026 ("product IP issues"); Siri, as lead, decides on #17 whether to drop it or keep it marked as withdrawn.
 - [ ] Write `paper/taxonomy.md`: categories, core papers placed in each, and how the categories relate.
 - [ ] Write `paper/lit_table.md`, with columns: design choices, assumptions, reported results, limitations. Commit by Nov 6.
 
