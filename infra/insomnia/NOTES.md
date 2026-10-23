@@ -6,6 +6,10 @@
 - `edu1`: CPU-only, 12h limit. `short`: 12h limit, accepted a test submission. `burst`: 14-day max
 - Confirmed GPU: 1x RTX A6000 48 GB (CUDA 12.9). No A100 on the cluster, so timed runs go on GCP A100 80GB.
 
+## Additional access verification
+
+- `bk2833` (Oct 23, 2026): Successfully connected via Columbia VPN. Login node: `2402-login-001`. Confirmed `sinfo -o "%P %G" | sort -u` output matches the existing GPU partition listing.
+
 ## Output of: sinfo -o "%P %G" | sort -u
 
     5sigma1 gpu:h100:2
