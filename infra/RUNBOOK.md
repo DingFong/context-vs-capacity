@@ -21,7 +21,13 @@ Exact commands **as they were actually run**, with dates and results. Commands b
 
 ### Part A: no GPU needed, so do it even if the quota is still pending
 
-Status: NOT YET RUN
+**G1 status (2026-11-04): NOT PASS**
+
+- Qwen3-4B-Instruct-2507 served successfully through vLLM.
+- Direct LiteLLM inference succeeded.
+- OpenHands inference on `sympy__sympy-15875` failed with HTTP 404 (`litellm.NotFoundError`).
+- No model patch was generated.
+- Next step: switch to mini-swe-agent per the Day 3 fallback plan.
 
 1. Pick the task, `mkdir -p runs/g1`, and save its SWE-bench id:
    ```bash
@@ -34,12 +40,13 @@ Status: NOT YET RUN
        --dataset_name princeton-nlp/SWE-bench_Verified --predictions_path gold \
        --instance_ids $(cat runs/g1/instances.txt) --run_id g1-gold --max_workers 1
    ```
-3. Set up the fork and record its commit here: `<sha>`.
-   ```bash
-   git clone -b agentic_code_search https://github.com/adityasoni9998/benchmarks.git && cd benchmarks
-   git rev-parse HEAD
-   git submodule update --init --recursive && make build && source .venv/bin/activate   # make build runs uv sync and installs vllm==0.10.2
-   ```
+3. Set up the CodeScout OpenHands fork.
+
+   - Repository: https://github.com/adityasoni9998/benchmarks
+   - Branch: `agentic_code_search`
+   - Commit SHA: `7cf83b841010d1cc939745a155dc53d99ff8bf22`
+   - Environment: GCP `cvc-dev-l4`
+   - Status: Cloned successfully on November 4, 2026. Build pending.
 
 ### Part B: needs a GPU
 
