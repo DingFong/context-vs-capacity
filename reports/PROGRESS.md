@@ -11,3 +11,4 @@ Task numbers were shifted by +1 on 2026-10-19 so that task Tn is issue #n. Commi
 - T6 step 1 8feea08 — uv run pytest → 34 passed, 2 deselected in 0.31s; G1 run pending (GCP)
 - review fixes b9a5ef4 — uv run pytest → 45 passed; -m network → 2 passed
 - T6 8352fd6 — uv run --frozen pytest → 63 passed, 3 deselected, 5 xfailed; official SWE-bench 4.1.0 completed sympy__sympy-15875 as unresolved (G1 PASS, 65,536-token L4 deviation per 0006); trajectory fixture and report retained; push/issue closure pending approval.
+- T12 90a3728 — uv run --frozen pytest → 90 passed, 3 deselected, 5 xfailed; native trajectory reads and per-solver unbudgeted tool scoring implemented; G1 fixture yields complexes.py:1–480; policy 0007; push/issue closure pending approval.
