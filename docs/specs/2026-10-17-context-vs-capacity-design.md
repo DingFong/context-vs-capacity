@@ -202,6 +202,12 @@ The connectivity/harness pilot uses a 65,536-token cap and one sequence. This
 is not a comparative measurement or a validation of 128K; the A100 and G2
 requirements remain unchanged.
 
+T12 measurement policy (2026-11-05, decision 0007): tool context counts
+successfully observed file-view and supported terminal-read lines, deduplicated
+without a token cap. Reporting re-reads base-commit text and keeps solvers
+separate, explicitly labeled unbudgeted. Unsupported and clipped plain commands
+are conservatively omitted; see the decision for limitations.
+
 ## 8. Left to the builder
 
 - Qwen3-Embedding size and the chunking strategy for semantic retrieval
