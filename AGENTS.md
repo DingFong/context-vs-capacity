@@ -9,6 +9,7 @@ Codex reads this file directly; Claude Code reads it through `CLAUDE.md`. Humans
   - 0003 OpenHands harness with 3-day timebox; baseline = `tool`; BM25 Stage-1 only
   - 0004 Timed runs on one A100 80GB; Insomnia for dev/Stage 1; midpoint = plan B
   - 0005 Environment setup shared: everyone does T1; G1 is a joint session (Byeolah drives)
+  - 0006 G1 L4 dev pilot: 65,536-token context, one sequence; 128K target and G2 unchanged
 - **Context methods** (`src/cvc/methods/<name>.py`): implement only `retrieve(issue, repo)` and follow the file's docstring. Read only the `IssueInput` and the checked-out repo, never gold context, patches or tests. Return ranked, unbounded, repo-relative line ranges; do not truncate to the budget. When the pre-written tests in `tests/methods/test_<name>.py` report `XPASS(strict)`, delete their `pending` marker.
 - **Tests:** `uv run pytest` must stay green (network tests: `uv run pytest -m network`). Write a failing test before new behaviour.
 - **Progress:** append one line per finished task to `reports/PROGRESS.md` (task, commit, test command, result) and close the task's GitHub issue.
