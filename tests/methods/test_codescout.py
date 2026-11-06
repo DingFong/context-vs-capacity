@@ -1,15 +1,125 @@
-"""T10 CodeScout. Pending until retrieve() exists. The plan's adapter tests
-(function location -> whole body, keep CodeScout's order, unknown symbol skipped) are added once
-a real fork output is saved as tests/fixtures/codescout_out.json (after gate G1)."""
+"""T10 CodeScout adapter: CodeScout's located files/classes/functions -> ranked line ranges.
 
-import pytest
+tests/fixtures/codescout_out.json is hand-made in the fork's output.jsonl shape until a real
+CodeScout-4B run replaces it.
+"""
 
+import json
+import shutil
+import subprocess
+from dataclasses import asdict
+from pathlib import Path
+
+import pyarrow as pa
+import pyarrow.parquet as pq
+
+from cvc.bundle import Span
 from cvc.contract import validate_ranked_line
-from cvc.methods.codescout import retrieve
+from cvc.methods.codescout import load_locations, locations_to_spans, main, make_retrieve
+from cvc.tasks import IssueInput
 
-pending = pytest.mark.xfail(raises=NotImplementedError, strict=True, reason="T10 pending: once retrieve() works, delete this `pending` marker")
+FIXTURE = Path(__file__).parent.parent / "fixtures" / "codescout_out.json"
 
 
-@pending
+def loc(file, class_name=None, function_name=None):
+    return {"file": file, "class_name": class_name, "function_name": function_name}
+
+
+def test_function_location_expands_to_body(tiny_repo):
+    assert locations_to_spans([loc("frob/parser.py", function_name="parse_frobnicator")], tiny_repo) == [
+        Span("frob/parser.py", 4, 10)
+    ]
+
+
+def test_methods_and_classes_resolve_through_ast(tiny_repo):
+    spans = locations_to_spans([
+        loc("frob/parser.py", "FrobParser", "parse"),
+        loc("frob/parser.py", "", "FrobParser.parse"),  # seen in real output: class folded into function_name
+        loc("frob/parser.py", "FrobParser"),
+    ], tiny_repo)
+    assert spans == [Span("frob/parser.py", 14, 15), Span("frob/parser.py", 14, 15), Span("frob/parser.py", 13, 15)]
+
+
+def test_file_only_location_is_whole_file(tiny_repo):
+    assert locations_to_spans([loc("./frob/utils.py")], tiny_repo) == [Span("frob/utils.py", 1, 9)]
+
+
+def test_preserves_codescout_order_when_present(tiny_repo):
+    spans = locations_to_spans([
+        loc("frob/utils.py", function_name="normalize_name"),
+        loc("frob/parser.py", function_name="parse_frobnicator"),
+        loc("frob/cache.py", function_name="memoize"),
+    ], tiny_repo)
+    assert [(s.file, s.start_line) for s in spans] == [
+        ("frob/utils.py", 8), ("frob/parser.py", 4), ("frob/cache.py", 6)
+    ]
+
+
+def test_unknown_symbol_skipped_not_crash(tiny_repo):
+    spans = locations_to_spans([
+        loc("frob/parser.py", function_name="no_such_function"),
+        loc("frob/parser.py", "NoSuchClass", "parse"),
+        loc("frob/missing.py", function_name="x"),
+        loc("frob/missing.py"),
+        loc("/etc/passwd"),
+        loc("../outside.py"),
+        loc(""),
+        loc("frob/cache.py", function_name="memoize"),
+    ], tiny_repo)
+    assert spans == [Span("frob/cache.py", 6, 11)]
+
+
+def test_loads_fork_output_and_published_rollouts(tmp_path):
+    expected = [loc("frob/parser.py", None, "parse_frobnicator"), loc("frob/parser.py", "FrobParser", "parse")]
+    assert load_locations(FIXTURE) == {"org__tiny-1": {"locations": expected, "model_s": 12.5}}
+
+    # OpenHands/CodeScout_Eval_Rollouts rows: the last localization_finish call holds the answer.
+    def call(name, args):
+        return {"function": {"name": name, "arguments": json.dumps(args)}}
+
+    rows = [
+        {"instance_id": "org__tiny-1",
+         "chat_messages": {"messages": [
+             {"role": "assistant", "tool_calls": [call("terminal", {"command": "rg parse"})]},
+             {"role": "assistant", "tool_calls": [call("localization_finish", {"locations": expected})]},
+         ]},
+         "metrics": {"response_latencies": [{"latency": 1.5}, {"latency": 2.0}]}},
+        {"instance_id": "org__tiny-2",
+         "chat_messages": {"messages": [{"role": "assistant", "tool_calls": None}]},
+         "metrics": {"response_latencies": []}},
+    ]
+    path = tmp_path / "rollouts.parquet"
+    pq.write_table(pa.Table.from_pylist(rows), path)
+    assert load_locations(path) == {
+        "org__tiny-1": {"locations": expected, "model_s": 3.5},
+        "org__tiny-2": {"locations": [], "model_s": 0.0},
+    }
+
+
 def test_output_matches_contract(make_issue, tiny_repo, to_line):
-    validate_ranked_line(to_line(retrieve(make_issue("parse_frobnicator crashes on lines without '='"), tiny_repo)))
+    retrieve = make_retrieve(load_locations(FIXTURE))
+    line = to_line(retrieve(make_issue("parse_frobnicator crashes on lines without '='"), tiny_repo))
+    validate_ranked_line(line)
+    assert line["spans"][0] == {"file": "frob/parser.py", "start_line": 4, "end_line": 10}
+    assert line["gpu_s"] == 12.5
+
+
+def test_task_without_codescout_output_gets_no_spans(tiny_repo):
+    issue = IssueInput("cb-x", "org__unknown-9", "org/tiny", "unused", "0" * 40, "text")
+    assert make_retrieve({})(issue, tiny_repo) == ([], 0.0)
+
+
+def test_cli_writes_ranked_lines(tmp_path):
+    src = tmp_path / "src"
+    shutil.copytree(Path(__file__).parent.parent / "fixtures" / "tinyrepo", src)
+    for args in (["init", "-q"], ["add", "."], ["commit", "-q", "-m", "init"]):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=src, check=True)
+    sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=src, check=True, capture_output=True, text=True).stdout.strip()
+    pool = tmp_path / "pool.jsonl"
+    pool.write_text(json.dumps(asdict(IssueInput("cb-1", "org__tiny-1", "org/tiny", str(src), sha, "x"))) + "\n")
+    out = tmp_path / "codescout.ranked.jsonl"
+    main(["--locations", str(FIXTURE), "--pool", str(pool), "--repos-dir", str(tmp_path / "repos"), "--out", str(out)])
+    (line,) = [json.loads(x) for x in out.read_text().splitlines()]
+    assert line["instance_id"] == "cb-1"
+    assert line["spans"] == [{"file": "frob/parser.py", "start_line": 4, "end_line": 10},
+                             {"file": "frob/parser.py", "start_line": 14, "end_line": 15}]
