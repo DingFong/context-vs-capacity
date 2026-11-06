@@ -79,8 +79,9 @@ def locations_to_spans(locs: list[dict], repo_dir: Path) -> list[Span]:
             except (SyntaxError, ValueError):
                 parsed[file] = None
         name = ".".join(part for part in (class_name, function_name) if part)
-        if parsed[file] and name in parsed[file]:
-            spans.append(Span(file, *parsed[file][name]))
+        defs = parsed[file]
+        if defs and name in defs:
+            spans.append(Span(file, *defs[name]))
     return spans
 
 
