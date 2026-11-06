@@ -9,6 +9,7 @@
 ## Additional access verification
 
 - `bk2833` (Oct 23, 2026): Successfully connected via Columbia VPN. Login node: `2402-login-001`. Confirmed `sinfo -o "%P %G" | sort -u` output matches the existing GPU partition listing.
+- `ct3316` (Victor, Nov 5, 2026): Successfully logged in to Insomnia. Login node: `2402-login-002`. Confirmed `sinfo -o "%P %G" | sort -u` output matches the existing GPU partition listing, including `burst`. Created and entered working directory `/insomnia001/depts/edu/users/ct3316`. GPU allocation has not been tested.
 
 ## Output of: sinfo -o "%P %G" | sort -u
 
