@@ -5,7 +5,8 @@ with a terminal for up to ~15 steps, then calls `localization_finish` with an or
 `{"file", "class_name", "function_name"}` (class and function optional). This adapter reads that
 list from a finished run and turns each location into line ranges, keeping CodeScout's order:
 - file + class + function, or function "Class.method": that method, decorators to last line (ast)
-- file + function: that top-level function; file + class: the whole class
+- file + function: that top-level function, else the one method of that name (decision 0009);
+  file + class: the whole class
 - file only: the whole file
 Unknown files or symbols, and paths outside the repo, are skipped. No fallback order is needed,
 because the output is ordered. Gold context is never read.
@@ -55,8 +56,14 @@ def _definitions(source: str) -> dict[str, tuple[int, int]]:
     return found
 
 
-def locations_to_spans(locs: list[dict], repo_dir: Path) -> list[Span]:
-    """CodeScout's ordered locations -> repo-relative spans, same order; unresolvable ones skipped."""
+def locations_to_spans(locs: list[dict], repo_dir: Path, strict: bool = False) -> list[Span]:
+    """CodeScout's ordered locations -> repo-relative spans, same order; unresolvable ones skipped.
+
+    A function name without its class (real output says "_convert_data_to_col" for
+    Table._convert_data_to_col) resolves to the method of that name if exactly one exists in
+    the file; ambiguous names are skipped. `strict=True` turns this off (sensitivity check,
+    decision 0009).
+    """
     root = repo_dir.resolve()
     spans = []
     parsed: dict[str, dict[str, tuple[int, int]] | None] = {}
@@ -80,8 +87,14 @@ def locations_to_spans(locs: list[dict], repo_dir: Path) -> list[Span]:
                 parsed[file] = None
         name = ".".join(part for part in (class_name, function_name) if part)
         defs = parsed[file]
-        if defs and name in defs:
+        if not defs:
+            continue
+        if name in defs:
             spans.append(Span(file, *defs[name]))
+        elif not strict and not class_name and "." not in name:
+            methods = [q for q in defs if q.endswith("." + name)]
+            if len(methods) == 1:
+                spans.append(Span(file, *defs[methods[0]]))
     return spans
 
 
@@ -110,12 +123,12 @@ def load_locations(path: Path) -> Locations:
     return {row["instance_id"]: _from_fork_output(row) for row in rows}
 
 
-def make_retrieve(locations: Locations):
+def make_retrieve(locations: Locations, strict: bool = False):
     """A `retrieve(issue, repo)` for the shared CLI that serves precomputed CodeScout answers."""
 
     def retrieve(issue: IssueInput, repo: Path) -> tuple[list[dict], float]:
         found = locations.get(issue.original_inst_id, {"locations": [], "model_s": 0.0})
-        spans = locations_to_spans(found["locations"], repo)
+        spans = locations_to_spans(found["locations"], repo, strict)
         return [{"file": s.file, "start_line": s.start_line, "end_line": s.end_line} for s in spans], found["model_s"]
 
     return retrieve
@@ -124,8 +137,9 @@ def make_retrieve(locations: Locations):
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(add_help=False)
     ap.add_argument("--locations", type=Path, required=True)
+    ap.add_argument("--strict-names", action="store_true", help="no class-less method lookup (decision 0009)")
     args, rest = ap.parse_known_args(argv)
-    run_method(make_retrieve(load_locations(args.locations)), rest)
+    run_method(make_retrieve(load_locations(args.locations), args.strict_names), rest)
 
 
 if __name__ == "__main__":

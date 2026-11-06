@@ -40,6 +40,22 @@ def test_methods_and_classes_resolve_through_ast(tiny_repo):
     assert spans == [Span("frob/parser.py", 14, 15), Span("frob/parser.py", 14, 15), Span("frob/parser.py", 13, 15)]
 
 
+METHODS = "def top():\n    pass\n\nclass A:\n    def run(self):\n        pass\n\n    def dup(self):\n        pass\n\nclass B:\n    def dup(self):\n        pass\n"
+
+
+def test_unqualified_method_resolves_only_when_unique(tmp_path):
+    # Real output omits the class (e.g. "_convert_data_to_col" for Table._convert_data_to_col). Decision 0009.
+    (tmp_path / "m.py").write_text(METHODS)
+    spans = locations_to_spans([loc("m.py", "", "run"), loc("m.py", "", "dup"), loc("m.py", "", "top")], tmp_path)
+    assert spans == [Span("m.py", 5, 6), Span("m.py", 1, 2)]  # dup is ambiguous: skipped
+
+
+def test_strict_names_skip_unqualified_methods(tmp_path):
+    (tmp_path / "m.py").write_text(METHODS)
+    spans = locations_to_spans([loc("m.py", "", "run"), loc("m.py", "", "top")], tmp_path, strict=True)
+    assert spans == [Span("m.py", 1, 2)]
+
+
 def test_file_only_location_is_whole_file(tiny_repo):
     assert locations_to_spans([loc("./frob/utils.py")], tiny_repo) == [Span("frob/utils.py", 1, 9)]
 
