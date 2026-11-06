@@ -498,3 +498,42 @@ OpenHands inference and official SWE-bench evaluation achieved G1 PASS under
 decision 0006. Local implementation and progress commits finish local
 bookkeeping. No changes are merged to main; pushing and closing #6 await user
 approval under AGENTS.md. Raw runs remain ignored and available on this VM.
+
+## T16 E1 4B tool-only Step 1 preflight (2026-11-05)
+
+User confirmed: G1 only; current VM is L4; no A100 yet. **Batch NOT LAUNCHED.**
+G2/G3 and A100 configuration are prerequisites under spec §4.8 and decision
+0004. The G1 L4/64K exception (0006) is not extended to T16.
+
+Preparation actually performed with `python3 -B`: parsed the committed
+`data/subset50.jsonl`, asserted 50 unique `original_inst_id` values, checked
+membership in `data/pool.jsonl`, and wrote the IDs in original subset order to
+`runs/e1_4b/tool/instances.txt` using exclusive creation. Wrote configuration
+status, source/selection hashes and repo counts to
+`runs/e1_4b/tool/preflight.json`. See `reports/e1_4b_tool_preflight.md` for hashes
+and prerequisites. No inference, scoring, or new experiment spending occurred.
+
+Planned tool-only inference command — **NOT RUN**. Set `t16_cvc_root`,
+`t16_fork_root`, `t16_llm_config`, and `t16_workers` to the actual A100 checkout,
+fork, validated G2 model configuration and concurrency. Use a fresh output
+path and capture serving configuration and billed VM times before launch.
+
+```bash
+cd "$t16_fork_root"
+set -o pipefail
+"$t16_fork_root/.venv/bin/swebench-infer" "$t16_llm_config" \
+  --dataset princeton-nlp/SWE-bench_Verified --split test \
+  --max-iterations 100 --workspace docker --num-workers "$t16_workers" \
+  --max-attempts 1 --max-retries 0 --note e1_4b_tool \
+  --select "$t16_cvc_root/runs/e1_4b/tool/instances.txt" \
+  --output-dir "$t16_cvc_root/runs/e1_4b/tool/infer" \
+  2>&1 | tee "$t16_cvc_root/runs/e1_4b/tool/infer.log"
+```
+
+No gold-location source or oracle prompt is supplied for `tool`. Both attempt
+and crash-retry counts are bounded to avoid silently rerunning task/condition
+pairs. Preserve failure outputs and their costs; do not drop them from the
+50-task denominator. The default fork prompt is the same one used by G1.
+The teammate's oracle-loc path must preserve that baseline except for its
+explicit gold-location addition. Do not claim Step 1 complete until all 50
+intended tasks have attempted runs with retained trajectories and failure logs.
