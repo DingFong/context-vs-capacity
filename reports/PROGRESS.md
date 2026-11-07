@@ -10,3 +10,4 @@ Task numbers were shifted by +1 on 2026-10-19 so that task Tn is issue #n. Commi
 - T5 cf10ea1 — uv run pytest → 31 passed
 - T6 step 1 8feea08 — uv run pytest → 34 passed, 2 deselected in 0.31s; G1 run pending (GCP)
 - review fixes b9a5ef4 — uv run pytest → 45 passed; -m network → 2 passed
+- T9 7ddd34a — envs/repomap/bin/python -m pytest -p no:cacheprovider tests/methods/test_repomap.py → 10 passed; full suite → 56 passed; CLI smoke psf__requests-1142 → valid output (quality evaluation pending).
