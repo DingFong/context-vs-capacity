@@ -1,47 +1,25 @@
-"""Structural retrieval with Aider RepoMap. Owner: Victor. Plan task T9, issue #9.
+"""Aider RepoMap structural retrieval. Owner: Victor. T9 / issue #9.
 
-aider-chat pins versions that clash with this project's core dependencies, so RepoMap runs in
-its own environment (envs/ is git-ignored). Tested recipe:
-
+Setup (isolated environment):
     uv venv envs/repomap --python 3.12 --managed-python
     uv pip install --python envs/repomap/bin/python "aider-chat==0.86.2" pytest
     uv pip install --python envs/repomap/bin/python --no-deps -e .
 
-Local macOS compatibility: if importing scipy.sparse.linalg fails with the
-Mach-O __thread_bss error, this laptop was verified using the following override
-in this environment only (Aider itself stays at 0.86.2):
-
+For the macOS SciPy __thread_bss error, override Aider's SciPy pin locally:
     uv pip install --python envs/repomap/bin/python --no-deps scipy==1.17.1
+Revalidate the pinned Linux environment before comparative runs.
 
-This overrides Aider's scipy==1.15.3 pin for local development; it does not change
-uv.lock or establish the timed experimental environment. Revalidate the pinned
-Linux environment before comparative runs. Upstream issue:
-https://github.com/scipy/scipy/issues/25635
-
-Run:  envs/repomap/bin/python -m cvc.methods.repomap --pool data/pool.jsonl --repos-dir <dir> --out runs/stage1/repomap.ranked.jsonl
+Run: envs/repomap/bin/python -m cvc.methods.repomap --pool data/pool.jsonl --repos-dir <dir> --out runs/stage1/repomap.ranked.jsonl
 Test: envs/repomap/bin/python -m pytest -p no:cacheprovider tests/methods/test_repomap.py
 
-Where line numbers come from: do not parse the rendered map text (it has no ranges). Use
-RepoMap(map_tokens=8192, root=..., main_model=None, io=aider.io.InputOutput(yes=True))
-and its get_ranked_tags(chat_fnames, other_fnames, mentioned_fnames, mentioned_idents). It returns
-ranked Tag(rel_fname, fname, line, name, kind) entries for definitions. `line` is 0-based: on the
-fixture, parse_frobnicator (file line 4) comes back as line 3. Take the end line from the
-definition's own extent, using Python `ast` end_lineno (including decorators).
-
-Choices: scan Python source only (the pool is Python), excluding hidden, build,
-environment and test directories/files; do not follow symlinks. Issue identifiers
-are case-sensitive Python-style words. Issue paths match exact paths or path
-suffixes, so a basename can mention several source files. All source files are
-`other_fnames`; none are `chat_fnames`, which Aider excludes from its returned map.
-Use ranked tags directly, without rendering or truncating the map. File-only
-entries expand to whole files; definitions that AST cannot resolve fall back to
-the single tag line. Invalid locations are skipped. Exact duplicate ranges are
-removed; overlaps remain for the shared packer to deduplicate at their best rank.
-
-No LLM, GPU or API key is used: get_ranked_tags does not require main_model.
-An in-memory Aider tag cache avoids writing into the source checkout. There is
-no persistent/offline index; each call includes source parsing and graph building
-in its measured retrieval latency. T11 packs the unbounded ranking to 8192 tokens.
+Rank Python source with get_ranked_tags; exclude tests, hidden/build/environment
+paths and symlinks. Issue hints use case-sensitive identifier tokens and filename
+suffix matches. AST supplies full definition ranges, including decorators;
+unresolved definitions use the tag line, file-only entries use the whole file.
+Return unbounded, 1-based inclusive spans in Aider order; skip invalid locations
+and exact duplicates. The shared packer handles overlaps and the 8192-token cap.
+No LLM/GPU is used. In-memory caching leaves the checkout unchanged; parsing and
+graph construction are included in retrieval latency, with no offline index.
 """
 
 import ast
