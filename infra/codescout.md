@@ -58,10 +58,10 @@ uv run python -m benchmarks.agentic_code_search.run_infer \
 - Merged result: 313/313 tasks, 0 errors, 9 with an empty answer; mean 1.10 locations per task. Against the published 4B runs on the 311 shared tasks: identical file sets on 246, at least one shared file on 257 (sampling at temperature 0.7, so not identical).
 - Raw outputs (git-ignored): `runs/codescout/pool313_output.jsonl`, plus the two partial runs.
 - Paper check (file-level F1, the fork's `eval_infer.py` method, gold files from `OpenHands/SWE-bench_Verified-locagent`): **ours 68.65** vs published 69.24 on our 313 tasks; published 68.52 on all 500 = paper.
-- Converted to spans (`reports/stage1/codescout.ranked.jsonl`, committed for the T11 runner; decision 0009): 306 spans; 42 tasks get none (9 no answer, 28 name not in the file, 5 ambiguous name). `--strict-names` (`reports/stage1/codescout.strict.ranked.jsonl`): 269 spans, 69 tasks with none.
+- Converted to spans (`reports/stage1/codescout.ranked.jsonl`, committed for the T11 runner; decision 0009): 311 spans; 38 tasks get none (9 no answer, 24 name code that is not there, 5 ambiguous name). They score 0 in Stage 1 (decision 0010). `--strict-names` (`reports/stage1/codescout.strict.ranked.jsonl`): 269 spans, 69 tasks with none.
 
 ## Guarding long runs
-Run [`infra/watchdog.sh`](watchdog.sh) in its own tmux session next to the run. It stops the run and schedules a shutdown (+30 min, `sudo shutdown -c` cancels) when the run finishes, makes no progress for 20 min, or passes 4 h. Do not rely on polling from a laptop: Columbia's gcloud login expires after about an hour.
+On a GCP VM, run [`infra/watchdog.sh`](watchdog.sh) in its own tmux session next to the run. It powers the machine off, so not on Insomnia or a laptop. It stops the run and schedules a shutdown (+30 min, `sudo shutdown -c` cancels) when the run finishes, makes no progress for 20 min, or passes 4 h. Do not rely on polling from a laptop: Columbia's gcloud login expires after about an hour.
 ```bash
 tmux new-session -d -s watchdog "bash ~/codescout/watchdog.sh ~/codescout/run.log <out_dir> > ~/codescout/watchdog.log 2>&1"
 ```

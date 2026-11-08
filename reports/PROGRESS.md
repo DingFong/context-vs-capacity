@@ -11,5 +11,6 @@ Task numbers were shifted by +1 on 2026-10-19 so that task Tn is issue #n. Commi
 - T6 step 1 8feea08 — uv run pytest → 34 passed, 2 deselected in 0.31s; G1 run pending (GCP)
 - review fixes b9a5ef4 — uv run pytest → 45 passed; -m network → 2 passed
 - T9 7ddd34a — envs/repomap/bin/python -m pytest -p no:cacheprovider tests/methods/test_repomap.py → 10 passed; full suite → 56 passed; CLI smoke psf__requests-1142 → valid output (quality evaluation pending).
-- T10 step 1a fb00f0d — uv run --group bm25 pytest → 59 passed, 3 deselected, 4 xfailed; adapter done, file F1 from published CodeScout-4B runs = 68.52 (paper 68.52); own GPU run pending
+- T10 step 1a d23f2f8 — uv run --group bm25 pytest → 59 passed, 3 deselected, 4 xfailed; adapter done, file F1 from published CodeScout-4B runs = 68.52 (paper 68.52); own GPU run pending
 - T10 step 1b — — CodeScout-4B on the 313-task pool (fork run_infer, L4) → 313/313, 0 errors; same file set as the published 4B runs on 246/311; see infra/codescout.md
+- T10 90ed8d3 — uv run --group bm25 pytest --ignore=tests/methods/test_semantic.py → 71 passed, 4 skipped, 2 deselected; reports/stage1/codescout.ranked.jsonl 313 tasks, 38 empty (decision 0010); Stage 1 file F1 58.7 over 313 (cvc.stage1, before T11)
