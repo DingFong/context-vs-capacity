@@ -27,7 +27,7 @@ Computed with `cvc.stage1` (T4) on the 8K-packed bundles. T11's runner is the of
 - **58.7 vs. 68.65: about half is the gold, half our name-to-line conversion.**
   - Section 1 scores CodeScout's raw file names against the files the fix edits: 1.17 per task on our pool. ContextBench's gold is the context needed for the fix: 2.03 files per task. It contains the edited files on all 312 tasks that have both, and adds more on 130.
   - The same raw file names against ContextBench's gold: 63.0 (−5.6).
-  - Our adapter's spans against the edited files: 64.4 (−4.3). Names that do not resolve give no spans (the 38 empty tasks below).
+  - Our adapter's spans against the edited files: 64.4 (−4.3). Names that do not match the code (a class or function missing from the file, or matching several) give no spans. The 9 tasks with no answer score 0 either way, so they are not part of the gap.
   - Both together: 58.7.
 - High precision, low recall: CodeScout names about one function per task (1.10 locations), so its bundles are small. Packed, they are 268 tokens at the median and 470 on average over the 275 non-empty tasks, max 6,071 (Qwen3-4B-Instruct-2507 tokenizer, the solver's). None reaches the 8K budget.
 - The 38 empty tasks (decision 0010): 9 with no answer, 24 naming code that is not there, 5 with a name that matches several definitions.
