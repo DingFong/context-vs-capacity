@@ -47,7 +47,23 @@ uv run python -m benchmarks.agentic_code_search.run_infer \
   --select <ids> --runtime local --workspace_base_dir /tmp/cs_testbed/ --output-dir <out>
 ```
 - Smoke (3 tasks, 3 workers): 10:03:19–10:04:27Z. No errors; 4–6 steps, 31–40 s each; 2 of 3 had the right file.
-- Full pool (313 tasks, 4 workers): started 10:05:29Z.
+- Full pool, first attempt (4 workers), started 10:05:29Z: **hung after 54 tasks (23 min) and sat at 100% CPU for 24 h** before anyone noticed (about $25–30 of VM time).
+  - Cause (py-spy): the SDK's default conversation visualizer pretty-prints every event with `rich`; a multi-MB terminal observation on large repos (django) makes its line wrapping effectively never finish. The model was idle.
+  - Fix: one local patch to the fork, display only, no effect on the agent:
+    ```python
+    # benchmarks/agentic_code_search/run_infer.py, in Conversation(...)
+    visualizer=None,  # cvc: rich printing of multi-MB observations hangs for hours
+    ```
+- Second attempt (2026-11-08): `northamerica-northeast2-b` had no L4 (STOCKOUT; zone `-a` too, `-c` has no g2). The disk was snapshotted (`cvc-dev-l4-snap-20261107`) and a VM `cvc-cs-l4` created from it in **`us-west4-c`** (us-central1-a/b/c, us-east1-b/c/d, us-east4-a, us-west1-a/b, us-west4-a were all out). Remaining 261 tasks (the 3 hung django tasks first, as a check of the fix): 02:50–03:54Z, no errors.
+- Merged result: 313/313 tasks, 0 errors, 9 with an empty answer; mean 1.10 locations per task. Against the published 4B runs on the 311 shared tasks: identical file sets on 246, at least one shared file on 257 (sampling at temperature 0.7, so not identical).
+- Raw outputs (git-ignored): `runs/codescout/pool313_output.jsonl`, plus the two partial runs.
+
+## Guarding long runs
+Run [`infra/watchdog.sh`](watchdog.sh) in its own tmux session next to the run. It stops the run and schedules a shutdown (+30 min, `sudo shutdown -c` cancels) when the run finishes, makes no progress for 20 min, or passes 4 h. Do not rely on polling from a laptop: Columbia's gcloud login expires after about an hour.
+```bash
+tmux new-session -d -s watchdog "bash ~/codescout/watchdog.sh ~/codescout/run.log <out_dir> > ~/codescout/watchdog.log 2>&1"
+```
+The first version used `cat $(find ...)`; with no output file yet, `cat` read stdin and blocked, so it was silent the whole run. The fixed script was checked with `DRY_RUN=1 INTERVAL_S=1 STALL_S=3`: it reports a stall with an empty output dir, and stops on `RUN_DONE`.
 
 ## Convert (on a laptop)
 ```bash
