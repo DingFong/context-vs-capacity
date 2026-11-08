@@ -57,6 +57,8 @@ uv run python -m benchmarks.agentic_code_search.run_infer \
 - Second attempt (2026-11-08): `northamerica-northeast2-b` had no L4 (STOCKOUT; zone `-a` too, `-c` has no g2). The disk was snapshotted (`cvc-dev-l4-snap-20261107`) and a VM `cvc-cs-l4` created from it in **`us-west4-c`** (us-central1-a/b/c, us-east1-b/c/d, us-east4-a, us-west1-a/b, us-west4-a were all out). Remaining 261 tasks (the 3 hung django tasks first, as a check of the fix): 02:50–03:54Z, no errors.
 - Merged result: 313/313 tasks, 0 errors, 9 with an empty answer; mean 1.10 locations per task. Against the published 4B runs on the 311 shared tasks: identical file sets on 246, at least one shared file on 257 (sampling at temperature 0.7, so not identical).
 - Raw outputs (git-ignored): `runs/codescout/pool313_output.jsonl`, plus the two partial runs.
+- Paper check (file-level F1, the fork's `eval_infer.py` method, gold files from `OpenHands/SWE-bench_Verified-locagent`): **ours 68.65** vs published 69.24 on our 313 tasks; published 68.52 on all 500 = paper.
+- Converted to spans (`runs/stage1/codescout.ranked.jsonl`, decision 0009): 306 spans; 42 tasks get none (9 no answer, 28 name not in the file, 5 ambiguous name). `--strict-names`: 269 spans, 69 tasks with none.
 
 ## Guarding long runs
 Run [`infra/watchdog.sh`](watchdog.sh) in its own tmux session next to the run. It stops the run and schedules a shutdown (+30 min, `sudo shutdown -c` cancels) when the run finishes, makes no progress for 20 min, or passes 4 h. Do not rely on polling from a laptop: Columbia's gcloud login expires after about an hour.

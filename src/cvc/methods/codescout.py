@@ -5,8 +5,9 @@ with a terminal for up to ~15 steps, then calls `localization_finish` with an or
 `{"file", "class_name", "function_name"}` (class and function optional). This adapter reads that
 list from a finished run and turns each location into line ranges, keeping CodeScout's order:
 - file + class + function, or function "Class.method": that method, decorators to last line (ast)
-- file + function: that top-level function, else the one method of that name (decision 0009);
-  file + class: the whole class
+- file + function: that top-level function or module-level assignment; file + class: the whole class
+- otherwise (decision 0009): class repeated as function -> the class; a missing or wrong class ->
+  the one definition of that name in the file; ambiguous names skipped (`--strict-names`: exact only)
 - file only: the whole file
 Unknown files or symbols, and paths outside the repo, are skipped. No fallback order is needed,
 because the output is ordered. Gold context is never read.
@@ -40,7 +41,10 @@ Locations = dict[str, dict]  # SWE-bench id -> {"locations": [...], "model_s": f
 
 
 def _definitions(source: str) -> dict[str, tuple[int, int]]:
-    """Qualified name ("f", "C", "C.m", "C.Inner.m") -> (first line incl. decorators, last line)."""
+    """Qualified name ("f", "C", "C.m", "C.Inner.m", "X", "C.attr") -> (first line incl. decorators, last line).
+
+    Module- and class-level assignments count too: CodeScout names globals such as regexes.
+    """
     found: dict[str, tuple[int, int]] = {}
 
     def visit(body: list[ast.stmt], prefix: str) -> None:
@@ -51,6 +55,12 @@ def _definitions(source: str) -> dict[str, tuple[int, int]]:
                 found.setdefault(name, (start, node.end_lineno or node.lineno))
                 if isinstance(node, ast.ClassDef):
                     visit(node.body, name + ".")
+            elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                for target in targets:
+                    for t in target.elts if isinstance(target, ast.Tuple) else [target]:
+                        if isinstance(t, ast.Name):
+                            found.setdefault(prefix + t.id, (node.lineno, node.end_lineno or node.lineno))
 
     visit(ast.parse(source).body, "")
     return found
@@ -59,10 +69,11 @@ def _definitions(source: str) -> dict[str, tuple[int, int]]:
 def locations_to_spans(locs: list[dict], repo_dir: Path, strict: bool = False) -> list[Span]:
     """CodeScout's ordered locations -> repo-relative spans, same order; unresolvable ones skipped.
 
-    A function name without its class (real output says "_convert_data_to_col" for
-    Table._convert_data_to_col) resolves to the method of that name if exactly one exists in
-    the file; ambiguous names are skipped. `strict=True` turns this off (sensitivity check,
-    decision 0009).
+    Exact names win. Otherwise (decision 0009): a class repeated as the function ("Avg", "Avg")
+    is the class, and a name with a missing or wrong class ("_convert_data_to_col" for
+    Table._convert_data_to_col, "HttpResponse.make_bytes" for HttpResponseBase.make_bytes)
+    resolves to the one definition of that name in the file; ambiguous names are skipped.
+    `strict=True` keeps exact names only (sensitivity check).
     """
     root = repo_dir.resolve()
     spans = []
@@ -91,10 +102,15 @@ def locations_to_spans(locs: list[dict], repo_dir: Path, strict: bool = False) -
             continue
         if name in defs:
             spans.append(Span(file, *defs[name]))
-        elif not strict and not class_name and "." not in name:
-            methods = [q for q in defs if q.endswith("." + name)]
-            if len(methods) == 1:
-                spans.append(Span(file, *defs[methods[0]]))
+        elif strict:
+            continue
+        elif class_name and function_name == class_name and class_name in defs:
+            spans.append(Span(file, *defs[class_name]))
+        else:
+            tail = function_name.rsplit(".", 1)[-1]
+            matches = [q for q in defs if q == tail or q.endswith("." + tail)]
+            if tail and len(matches) == 1:
+                spans.append(Span(file, *defs[matches[0]]))
     return spans
 
 

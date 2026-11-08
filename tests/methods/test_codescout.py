@@ -56,6 +56,28 @@ def test_strict_names_skip_unqualified_methods(tmp_path):
     assert spans == [Span("m.py", 1, 2)]
 
 
+NAMES = 'X_RE = 1\nLIMIT: int = 5\n\nclass Base:\n    def make(self):\n        pass\n\nclass Child(Base):\n    kind = "c"\n\nclass Avg:\n    pass\n'
+
+
+def test_module_and_class_level_assignments_resolve(tmp_path):
+    # Real output names globals such as django's `standard_duration_re`. Decision 0009.
+    (tmp_path / "n.py").write_text(NAMES)
+    spans = locations_to_spans([loc("n.py", "", "X_RE"), loc("n.py", "", "LIMIT"), loc("n.py", "Child", "kind")], tmp_path)
+    assert spans == [Span("n.py", 1, 1), Span("n.py", 2, 2), Span("n.py", 9, 9)]
+
+
+def test_class_name_repeated_as_function_is_the_class(tmp_path):
+    (tmp_path / "n.py").write_text(NAMES)
+    assert locations_to_spans([loc("n.py", "Avg", "Avg")], tmp_path) == [Span("n.py", 11, 12)]
+
+
+def test_wrong_class_resolves_to_the_unique_method_of_that_name(tmp_path):
+    # Real output: HttpResponse.make_bytes, which is defined on HttpResponseBase.
+    (tmp_path / "n.py").write_text(NAMES)
+    assert locations_to_spans([loc("n.py", "Child", "make")], tmp_path) == [Span("n.py", 5, 6)]
+    assert locations_to_spans([loc("n.py", "Child", "make")], tmp_path, strict=True) == []
+
+
 def test_file_only_location_is_whole_file(tiny_repo):
     assert locations_to_spans([loc("./frob/utils.py")], tiny_repo) == [Span("frob/utils.py", 1, 9)]
 
@@ -74,7 +96,7 @@ def test_preserves_codescout_order_when_present(tiny_repo):
 def test_unknown_symbol_skipped_not_crash(tiny_repo):
     spans = locations_to_spans([
         loc("frob/parser.py", function_name="no_such_function"),
-        loc("frob/parser.py", "NoSuchClass", "parse"),
+        loc("frob/parser.py", "NoSuchClass", "no_such_method"),
         loc("frob/missing.py", function_name="x"),
         loc("frob/missing.py"),
         loc("/etc/passwd"),
