@@ -66,6 +66,14 @@ def test_module_and_class_level_assignments_resolve(tmp_path):
     assert spans == [Span("n.py", 1, 1), Span("n.py", 2, 2), Span("n.py", 9, 9)]
 
 
+def test_nested_and_conditional_definitions_resolve(tmp_path):
+    # Real output: django's `trim_punctuation`, defined inside `urlize`.
+    src = "try:\n    import x\nexcept ImportError:\n    def fallback():\n        pass\n\ndef urlize(text):\n    def trim_punctuation(s):\n        return s\n    return text\n"
+    (tmp_path / "c.py").write_text(src)
+    spans = locations_to_spans([loc("c.py", "", "fallback"), loc("c.py", "", "trim_punctuation")], tmp_path)
+    assert spans == [Span("c.py", 4, 5), Span("c.py", 8, 9)]
+
+
 def test_class_name_repeated_as_function_is_the_class(tmp_path):
     (tmp_path / "n.py").write_text(NAMES)
     assert locations_to_spans([loc("n.py", "Avg", "Avg")], tmp_path) == [Span("n.py", 11, 12)]

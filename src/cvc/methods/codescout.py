@@ -44,25 +44,33 @@ def _definitions(source: str) -> dict[str, tuple[int, int]]:
     """Qualified name ("f", "C", "C.m", "C.Inner.m", "X", "C.attr") -> (first line incl. decorators, last line).
 
     Module- and class-level assignments count too: CodeScout names globals such as regexes.
+    Definitions under if/try/with/for/while and functions nested in functions ("urlize.trim_punctuation")
+    are included; local variables inside functions are not.
     """
     found: dict[str, tuple[int, int]] = {}
 
-    def visit(body: list[ast.stmt], prefix: str) -> None:
+    def visit(body: list[ast.stmt], prefix: str, in_function: bool) -> None:
         for node in body:
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
                 name = prefix + node.name
                 start = min([node.lineno, *(d.lineno for d in node.decorator_list)])
                 found.setdefault(name, (start, node.end_lineno or node.lineno))
-                if isinstance(node, ast.ClassDef):
-                    visit(node.body, name + ".")
+                visit(node.body, name + ".", not isinstance(node, ast.ClassDef))
             elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+                if in_function:
+                    continue
                 targets = node.targets if isinstance(node, ast.Assign) else [node.target]
                 for target in targets:
                     for t in target.elts if isinstance(target, ast.Tuple) else [target]:
                         if isinstance(t, ast.Name):
                             found.setdefault(prefix + t.id, (node.lineno, node.end_lineno or node.lineno))
+            else:  # compound statements keep the enclosing scope
+                for field in ("body", "orelse", "finalbody"):
+                    visit(getattr(node, field, None) or [], prefix, in_function)
+                for handler in getattr(node, "handlers", None) or []:
+                    visit(handler.body, prefix, in_function)
 
-    visit(ast.parse(source).body, "")
+    visit(ast.parse(source).body, "", False)
     return found
 
 
