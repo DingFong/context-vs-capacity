@@ -42,3 +42,6 @@ def run_method(retrieve: Retrieve, argv: list[str] | None = None) -> None:
                     "latency_s": latency, "gpu_s": gpu_s}
             validate_ranked_line(line)
             f.write(json.dumps(line) + "\n")
+            # GPFS reports a 16 MB block size, so Python would buffer ~16 MB (several tasks)
+            # in memory; flush so a preempted or killed job keeps every finished line.
+            f.flush()
