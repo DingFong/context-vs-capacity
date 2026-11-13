@@ -1,9 +1,9 @@
 # Progress ledger
 
 ## Next
-- Midpoint report (T18) to the scope of decision 0011: taxonomy, Stage 1 for bm25/semantic/repomap/codescout, G1.
-- Before the Stage 1 table goes in: settle the PR #30 questions (cost columns differ by method, RepoMap's low recall, no check for missing pool tasks), then merge #27 and #30.
-- After the midpoint: choose the A100 fallback, then G2, G3, E1.
+- Midpoint report (T18) to the scope of decision 0011: taxonomy, Stage 1 for bm25/semantic/repomap/codescout, G1. Findings for the Stage 1 table: `reports/stage1-review-2026-11-13.md`.
+- Ting-Feng decides: push `t10-codescout` (timing fix `60f79c3`, `11cfc0f`) and this branch; ask Siri which GPU semantic ran on; whether to add a ~512-token budget-matched comparison. Ting-Feng is investigating RepoMap's low recall and the missing-task check. Merge #27 before #30; #30 then re-scores CodeScout.
+- After the midpoint: semantic timing fix and CodeScout timing on the A100; choose the A100 fallback, then G2, G3, E1.
 
 One line per finished task: task id, commit SHA, test command, result.
 
