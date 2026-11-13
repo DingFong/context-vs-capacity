@@ -4,6 +4,8 @@
 >
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+> **Narrowed on 2026-11-13 by [decision 0011](../decisions/0011-midpoint-stage1-only.md):** the midpoint covers the taxonomy, Stage 1 for the four bundle methods, and G1. G2, G3, E1 (T14–T16), the `tool` Stage 1 row (T12) and T13 move after the midpoint.
+
 **Goal:** By Nov 9 we must have:
 - the three feasibility gates passed, or their fallbacks chosen
 - Stage 1 results for every bundle method

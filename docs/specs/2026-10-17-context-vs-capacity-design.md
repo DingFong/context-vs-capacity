@@ -170,7 +170,7 @@ Stage 1 does not depend on these gates and can start on Insomnia immediately.
 | Oct 19–25 | GPU quota requested (A100 80GB in 2 regions, plus an L4). Insomnia account email checked. Environment pinned. OpenHands 3-day timebox, then the fallback decision. **Gate G1** (one SWE-bench task end to end with the 4B, scored in Docker), plus one ContextBench task producing a recall number. Task pool filtered. Taxonomy reading split among members. |
 | Oct 26–Nov 1 | Stage 1 for `semantic`, `repomap`, `codescout` and `bm25` on the pool. **Gates G2 and G3**, which need the A100 80GB. |
 | Nov 2–8 | E1 for the 4B: `tool` + `oracle-loc` on 50 tasks. Midpoint report written. |
-| **Nov 9** | **Midpoint:** taxonomy and literature-table draft, Stage 1 results, 4B reproduction. |
+| **Nov 9** | **Midpoint:** taxonomy and literature-table draft, Stage 1 results, 4B reproduction. Narrowed by decision 0011 (2026-11-13): taxonomy, Stage 1 for the four bundle methods and G1; the A100 work follows the midpoint. |
 | Nov 10–23 | 30B reproduction. Full Stage 2 matrix. |
 | Nov 24–Dec 1 | Cost, Pareto-frontier and failure-mode analysis. |
 | Dec 2–14 | Paper and talk. |

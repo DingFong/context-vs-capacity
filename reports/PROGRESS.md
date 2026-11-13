@@ -1,5 +1,10 @@
 # Progress ledger
 
+## Next
+- Midpoint report (T18) to the scope of decision 0011: taxonomy, Stage 1 for bm25/semantic/repomap/codescout, G1.
+- Before the Stage 1 table goes in: settle the PR #30 questions (cost columns differ by method, RepoMap's low recall, no check for missing pool tasks), then merge #27 and #30.
+- After the midpoint: choose the A100 fallback, then G2, G3, E1.
+
 One line per finished task: task id, commit SHA, test command, result.
 
 Task numbers were shifted by +1 on 2026-10-19 so that task Tn is issue #n. Commit messages before that date use the old numbers.
