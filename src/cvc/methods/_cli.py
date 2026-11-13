@@ -5,7 +5,9 @@
 
 `retrieve(issue, repo)` returns ranked spans, best first, as
 `[{"file": "pkg/mod.py", "start_line": 10, "end_line": 42}, ...]` (repo-relative paths,
-1-based inclusive lines), or `(spans, gpu_seconds)` when it used a GPU.
+1-based inclusive lines), or `(spans, gpu_seconds)` when it used a GPU. A method whose work ran
+before the call (CodeScout's agent) returns `(spans, gpu_seconds, earlier_seconds)`; latency_s is
+the time of the call plus `earlier_seconds`.
 """
 
 from __future__ import annotations
@@ -20,7 +22,7 @@ from cvc.contract import validate_ranked_line
 from cvc.tasks import IssueInput, load_issues, repo_at
 
 Spans = list[dict]
-Retrieve = Callable[[IssueInput, Path], Union[Spans, tuple[Spans, float]]]
+Retrieve = Callable[[IssueInput, Path], Union[Spans, tuple[Spans, float], tuple[Spans, float, float]]]
 
 
 def run_method(retrieve: Retrieve, argv: list[str] | None = None) -> None:
@@ -37,7 +39,8 @@ def run_method(retrieve: Retrieve, argv: list[str] | None = None) -> None:
                 start = time.perf_counter()
                 result = retrieve(issue, repo)
                 latency = time.perf_counter() - start
-            spans, gpu_s = result if isinstance(result, tuple) else (result, 0.0)
+            spans, gpu_s, earlier_s = (*result, 0.0)[:3] if isinstance(result, tuple) else (result, 0.0, 0.0)
+            latency += earlier_s
             line = {"instance_id": issue.instance_id, "spans": spans,
                     "latency_s": latency, "gpu_s": gpu_s}
             validate_ranked_line(line)

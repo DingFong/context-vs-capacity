@@ -117,7 +117,8 @@ def test_unknown_symbol_skipped_not_crash(tiny_repo):
 
 def test_loads_fork_output_and_published_rollouts(tmp_path):
     expected = [loc("frob/parser.py", None, "parse_frobnicator"), loc("frob/parser.py", "FrobParser", "parse")]
-    assert load_locations(FIXTURE) == {"org__tiny-1": {"locations": expected, "model_s": 12.5}}
+    # The fixture has no event history, so its run is taken to have had the GPU to itself.
+    assert load_locations(FIXTURE) == {"org__tiny-1": {"locations": expected, "latency_s": 12.5, "gpu_s": 12.5}}
 
     # OpenHands/CodeScout_Eval_Rollouts rows: the last localization_finish call holds the answer.
     def call(name, args):
@@ -137,9 +138,26 @@ def test_loads_fork_output_and_published_rollouts(tmp_path):
     path = tmp_path / "rollouts.parquet"
     pq.write_table(pa.Table.from_pylist(rows), path)
     assert load_locations(path) == {
-        "org__tiny-1": {"locations": expected, "model_s": 3.5},
-        "org__tiny-2": {"locations": [], "model_s": 0.0},
+        "org__tiny-1": {"locations": expected, "latency_s": 3.5, "gpu_s": 3.5},
+        "org__tiny-2": {"locations": [], "latency_s": 0.0, "gpu_s": 0.0},
     }
+
+
+def test_fork_gpu_seconds_are_batch_wall_time_over_tasks(tmp_path):
+    # Spec §4.6: GPU-seconds per task = GPU wall time of a batch / tasks in it. Two workers share
+    # the GPU from 10:00:00 to 10:01:00 (60 s, 2 tasks); a task run alone a day later is its own batch.
+    def row(iid, start, end, wall):
+        return {"instance_id": iid, "history": [{"timestamp": start}, {"timestamp": end}],
+                "test_result": {"raw_prediction": "[]", "wall_time_seconds": wall}}
+
+    path = tmp_path / "output.jsonl"
+    path.write_text("".join(json.dumps(r) + "\n" for r in [
+        row("a", "2026-11-06T10:00:00", "2026-11-06T10:00:40", 40.0),
+        row("b", "2026-11-06T10:00:10", "2026-11-06T10:01:00", 50.0),
+        row("c", "2026-11-07T09:00:00", "2026-11-07T09:00:30", 30.0),
+    ]))
+    assert {k: (v["latency_s"], v["gpu_s"]) for k, v in load_locations(path).items()} == {
+        "a": (40.0, 30.0), "b": (50.0, 30.0), "c": (30.0, 30.0)}
 
 
 def test_output_matches_contract(make_issue, tiny_repo, to_line):
@@ -152,10 +170,15 @@ def test_output_matches_contract(make_issue, tiny_repo, to_line):
 
 def test_task_without_codescout_output_gets_no_spans(tiny_repo):
     issue = IssueInput("cb-x", "org__unknown-9", "org/tiny", "unused", "0" * 40, "text")
-    assert make_retrieve({})(issue, tiny_repo) == ([], 0.0)
+    assert make_retrieve({})(issue, tiny_repo) == ([], 0.0, 0.0)
 
 
-def test_cli_writes_ranked_lines(tmp_path):
+def test_cli_latency_includes_the_agent_run(tmp_path):
+    line = _run_cli(tmp_path)
+    assert 12.5 <= line["latency_s"] < 13.5 and line["gpu_s"] == 12.5
+
+
+def _run_cli(tmp_path):
     src = tmp_path / "src"
     shutil.copytree(Path(__file__).parent.parent / "fixtures" / "tinyrepo", src)
     for args in (["init", "-q"], ["add", "."], ["commit", "-q", "-m", "init"]):
@@ -166,6 +189,11 @@ def test_cli_writes_ranked_lines(tmp_path):
     out = tmp_path / "codescout.ranked.jsonl"
     main(["--locations", str(FIXTURE), "--pool", str(pool), "--repos-dir", str(tmp_path / "repos"), "--out", str(out)])
     (line,) = [json.loads(x) for x in out.read_text().splitlines()]
+    return line
+
+
+def test_cli_writes_ranked_lines(tmp_path):
+    line = _run_cli(tmp_path)
     assert line["instance_id"] == "cb-1"
     assert line["spans"] == [{"file": "frob/parser.py", "start_line": 4, "end_line": 10},
                              {"file": "frob/parser.py", "start_line": 14, "end_line": 15}]
