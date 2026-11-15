@@ -1,9 +1,9 @@
 # Progress ledger
 
 ## Next
-- Midpoint report (T18) to the scope of decision 0011: taxonomy, Stage 1 for bm25/semantic/repomap/codescout, G1. Stage 1 section drafted in `paper/midpoint-stage1.md` (one reader pass done); still open there: an equal-budget (~400-token) row and the RepoMap check.
-- Ting-Feng decides: push `t10-codescout` (timing fix `60f79c3`, `11cfc0f`) and this branch; ask Siri which GPU semantic ran on; whether to add a ~512-token budget-matched comparison. Ting-Feng is investigating RepoMap's low recall and the missing-task check. Merge #27 before #30; #30 then re-scores CodeScout.
-- After the midpoint: semantic timing fix and CodeScout timing on the A100; choose the A100 fallback, then G2, G3, E1.
+- Midpoint report (T18) to the scope of decision 0011: taxonomy, Stage 1 for bm25/semantic/repomap/codescout, G1. The team's draft is `paper/SLLM___Midpoint_Check_Draft_1_0.pdf` (LaTeX source not in the repo); review points given 2026-11-14: fix the RepoMap explanation, compare 68.65 with 69.24 on the same 313 tasks, merge #27 then #30 so `reports/stage1_summary.csv` is on main.
+- Ting-Feng decides: push `t10-codescout` (timing fix `60f79c3`, `11cfc0f`) and this branch; ask Siri which GPU semantic ran on. (The budget-matched comparison is now the report's recall-vs-budget sweep, Table V.) Ting-Feng is investigating RepoMap's low recall and the missing-task check. Merge #27 before #30; #30 then re-scores CodeScout.
+- After the midpoint: Ting-Feng confirms decision 0012 (4B-only Stage 2, 30B FP8 reference), then the spec gets updated to it; semantic timing fix and CodeScout re-timing on the Stage 2 GPU; 5-task budget pilot.
 
 One line per finished task: task id, commit SHA, test command, result.
 
@@ -16,4 +16,4 @@ Task numbers were shifted by +1 on 2026-10-19 so that task Tn is issue #n. Commi
 - T6 step 1 8feea08 — uv run pytest → 34 passed, 2 deselected in 0.31s; G1 run pending (GCP)
 - review fixes b9a5ef4 — uv run pytest → 45 passed; -m network → 2 passed
 - T9 7ddd34a — envs/repomap/bin/python -m pytest -p no:cacheprovider tests/methods/test_repomap.py → 10 passed; full suite → 56 passed; CLI smoke psf__requests-1142 → valid output (quality evaluation pending).
-- T18 Stage 1 section draft — — CodeScout re-scored locally with PR #30's `scripts/pack_and_score.py` on the `t10-codescout` ranked files → quality columns identical to #30, latency_s 0.007→38.7 s, gpu_s 38.7→16.4 s
+- CodeScout Stage 1 re-score check — — CodeScout re-scored locally with PR #30's `scripts/pack_and_score.py` on the `t10-codescout` ranked files → quality columns identical to #30, latency_s 0.007→38.7 s, gpu_s 38.7→16.4 s
