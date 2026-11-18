@@ -7,11 +7,12 @@ Codex reads this file directly; Claude Code reads it through `CLAUDE.md`. Humans
   - 0001 Solver pair: Qwen3-4B-Instruct-2507 + Qwen3-Coder-30B-A3B (BF16)
   - 0002 Pool: ContextBench `default`, source == Verified (313, rev c2855792); gold = line ranges
   - 0003 OpenHands harness with 3-day timebox; baseline = `tool`; BM25 Stage-1 only
-  - 0004 Timed runs on one A100 80GB; Insomnia for dev/Stage 1; midpoint = plan B (midpoint scope superseded by 0011)
+  - 0004 Timed runs on one A100 80GB; Insomnia for dev/Stage 1; midpoint = plan B (midpoint scope superseded by 0011; A100 80GB superseded by 0014)
   - 0005 Environment setup shared: everyone does T1; G1 is a joint session (Byeolah drives)
   - 0011 Midpoint = taxonomy + Stage 1 for the four bundle methods + G1; G2, G3, E1, `tool` row and T13 move after the midpoint
   - 0012 (proposed) Stage 2 = 4B-only cost study (tool, semantic, CodeScout, oracle, BM25 if time; no RepoMap) + one 30B FP8 `tool` reference
   - 0013 The 30B also runs with the best 4B bundle (rule fixed before the 4B grid), same tasks as 30B `tool`, only if the budget pilot allows
+  - 0014 Stage 2 fits one 48 GB GPU (L40S preferred): 4B BF16 + 30B FP8, 64K context, no 30B BF16 run (FP8 checked against CodeScout's published 45.2%)
 - **Context methods** (`src/cvc/methods/<name>.py`): implement only `retrieve(issue, repo)` and follow the file's docstring. Read only the `IssueInput` and the checked-out repo, never gold context, patches or tests. Return ranked, unbounded, repo-relative line ranges; do not truncate to the budget. When the pre-written tests in `tests/methods/test_<name>.py` report `XPASS(strict)`, delete their `pending` marker.
 - **Tests:** `uv run pytest` must stay green (network tests: `uv run pytest -m network`). Write a failing test before new behaviour.
 - **Progress:** append one line per finished task to `reports/PROGRESS.md` (task, commit, test command, result) and close the task's GitHub issue.
