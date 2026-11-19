@@ -38,9 +38,9 @@ Tasks live on the **[project board](https://github.com/users/DingFong/projects/1
 | Who | Owns (proposal) | Midpoint tasks |
 |---|---|---|
 | Ting-Feng Huang | Environment, common interface, CodeScout | T2–T5 core (done), T10 CodeScout, T14–T15 G2/G3, T16 `oracle-loc` |
-| Byeolah Kwon | Tool-driven baseline, which now means the `tool` condition: the solver explores with its own tools (decision 0003). BM25 replaces the proposal's ripgrep retriever as the Stage 1 keyword reference | **T6 G1 joint session (drives)**, T7 BM25*, T12 trajectory spans*, T13 cost*, T16 `tool` runs |
+| Byeolah Kwon | Tool-driven baseline, which now means the `tool` condition: the solver explores with its own tools (decision 0003). BM25 replaces the proposal's ripgrep retriever as the Stage 1 keyword reference | **T6 G1 joint session (drives)**, T7 BM25*, T12 trajectory spans*, T16 `tool` runs |
 | Siri Du | Semantic retrieval, map of the field | T8 semantic retrieval, **T17 taxonomy + literature table (lead)**: this is the proposal's "Map of the Field" and references |
-| ChunYi (Victor) Tsai | Structural retrieval (RepoMap) | T9 RepoMap, T11 Stage 1 runner + Insomnia job* |
+| ChunYi (Victor) Tsai | Structural retrieval (RepoMap) | T9 RepoMap, T11 Stage 1 runner + Insomnia job*, T13 cost (decision 0008) |
 | Everyone | Reading, analysis, writing | **T1 own access** (Insomnia login, GCP course credit?), **T6 G1 joint session this week**, paper reading split **by Oct 21**, T18 midpoint report |
 
 \* suggested in the plan; confirm or swap on [#19](https://github.com/DingFong/context-vs-capacity/issues/19) by Oct 21.

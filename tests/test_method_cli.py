@@ -60,6 +60,13 @@ def test_retrieve_may_report_gpu_seconds(pool_file, tmp_path):
     assert line["gpu_s"] == 1.5
 
 
+def test_retrieve_may_report_time_spent_before_the_call(pool_file, tmp_path):
+    # e.g. CodeScout: the agent ran earlier; retrieve() only converts its answer.
+    (line,) = run(pool_file, tmp_path, lambda issue, repo: ([], 1.5, 30.0))
+    assert 30.0 <= line["latency_s"] < 31.0
+    assert line["gpu_s"] == 1.5
+
+
 def test_contract_violation_raises(pool_file, tmp_path):
     with pytest.raises(ValueError, match="file"):
         run(pool_file, tmp_path, lambda issue, repo: [{"file": "/abs/x.py", "start_line": 1, "end_line": 2}])
