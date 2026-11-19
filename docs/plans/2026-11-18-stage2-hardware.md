@@ -45,6 +45,7 @@ vLLM :8000  <-- ssh -R (opened here) -->  127.0.0.1:8001 --socat--> 172.17.0.1:8
 - **Peak memory** = weights + the largest KV-cache use during the run (vLLM `/metrics`) + overhead. Not `nvidia-smi`, because vLLM reserves memory up front.
 - **Infrastructure failures** (preemption, tunnel drop, VM restart): rerun the task in full and count the reruns. They never count as unresolved.
 - **Dollars:** Insomnia is free for us, so we state one reference price per GPU type. GPU-seconds stay the primary axis.
+- **CPU-only retrieval** (BM25, RepoMap) counts as 0 GPU-seconds; its `latency_s` (about 7 s per task) is reported next to it. We do not convert CPU time to dollars: it is small next to the solver's GPU time (G1: 112 s of agent time on an L4).
 
 ## Tests
 Target: H1–H3 by Fri Nov 20, H4–H7 by Sun Nov 22, then decision 0015 and the 5-task budget pilot (gate G3).
@@ -115,7 +116,7 @@ Do the same timing with the 4B on the same card. Post per card: loads or not (wi
 - **H8 (Ting-Feng):** rerun the G4 creation check in us-central1 a few times; any VM created is deleted at once.
 
 ## Open questions
-- Siri: did the Oct 22 A100 80GB + L4 quota request get approved? Which GPU did semantic retrieval run on? When is Insomnia's December maintenance?
+- Siri: did the Oct 22 A100 80GB + L4 quota request get approved? Which GPU did semantic retrieval run on, and why is its `gpu_s` 0 in `stage1_summary.csv` (93 s latency per task): CPU, or GPU time not recorded? When is Insomnia's December maintenance?
 - Everyone: how much credit is left on each account?
 
 ## Results
