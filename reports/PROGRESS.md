@@ -1,5 +1,10 @@
 # Progress ledger
 
+## Next
+- Midpoint (T18) submitted 2026-11-18. #27 (CodeScout) and #28 (lit row) merged 2026-11-18. Left: #30 (Stage 1 runner; Ting-Feng checks with Victor first; no re-score now: spans and quality are unchanged, timing columns are provisional and get regenerated once after H7; add that note when merging); G1 PR #22 closed unmerged (`reports/g1.md` only on `t6-harness-spike`). Waiting on Ting-Feng: open issue "Stage 2 hardware tests", approve H3 (~$1-2), confirm decision 0012.
+- T10 timing done (`cf77343`, in #27): every task's gpu_s = 14.75 s, the clean 11/8 batch's rate (the 11/6 batch hung). All Stage 1 GPU timings are provisional (L4, 4 workers) until H7. `stage1_summary.csv` on `t11-runner` shows semantic gpu_s = 0 at 93 s latency: ask Siri whether it ran on CPU or did not record GPU time.
+- Stage 2 hardware: run tests H1-H8 in `docs/plans/2026-11-18-stage2-hardware.md` (GCP has no 48 GB+ card; plan = vLLM on Insomnia + OpenHands on GCP via tunnel), then decision 0015 (card, measurement rules; CPU retrieval counts as 0 GPU-s with latency reported, no dollar conversion), then semantic/CodeScout re-timing (H7) and the 5-task pilot (G3).
+
 One line per finished task: task id, commit SHA, test command, result.
 
 Task numbers were shifted by +1 on 2026-10-19 so that task Tn is issue #n. Commit messages before that date use the old numbers.
@@ -16,3 +21,4 @@ Task numbers were shifted by +1 on 2026-10-19 so that task Tn is issue #n. Commi
 - T10 90ed8d3 — uv run --group bm25 pytest --ignore=tests/methods/test_semantic.py → 71 passed, 4 skipped, 2 deselected; reports/stage1/codescout.ranked.jsonl 313 tasks, 38 empty (decision 0010); Stage 1 file F1 58.7 over 313 (cvc.stage1, before T11)
 - T10 timing fix 60f79c3 — uv run --group bm25 pytest --ignore=tests/methods/test_semantic.py → 74 passed, 4 skipped; re-converted codescout ranked files: spans identical to before, latency_s 38.7 s, gpu_s 16.4 s (was 0.007 / 38.7); T11 summary needs re-scoring
 - T10 timing batch cf77343 — pytest --ignore=tests/methods/test_semantic.py → 75 passed, 4 skipped (semantic needs sentence_transformers); re-converted ranked files: spans identical, gpu_s 14.752 s for all 313
+- CodeScout Stage 1 re-score check — — CodeScout re-scored locally with PR #30's `scripts/pack_and_score.py` on the `t10-codescout` ranked files → quality columns identical to #30, latency_s 0.007→38.7 s, gpu_s 38.7→16.4 s
