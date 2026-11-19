@@ -1,18 +1,21 @@
-"""T12 tool-only Stage 1 scoring entrypoint; T11 bundle runner is not present yet.
+"""Stage 1 runner: pack each method's ranked spans into the token budget and score them.
 
-Manifest JSONL: {instance_id, solver, trajectory}, one run per task/solver.
-instance_id may be the ContextBench ID or original SWE-bench ID. Trajectory paths
-are relative to the manifest. solver is the Hugging Face tokenizer/model ID.
-Gold comes from the pinned evaluation pool; source text is read at base_commit.
-No trajectory commands are executed and no model inference is performed.
+    uv run python scripts/pack_and_score.py \\
+        --ranked runs/stage1/bm25.ranked.jsonl runs/stage1/repomap.ranked.jsonl \\
+        --repos-dir runs/repos --out-dir runs/stage1 --summary reports/stage1_summary.csv
 
-Example: uv run python scripts/pack_and_score.py --tool-manifest runs/tool.jsonl
-  --repos-dir runs/repos --out runs/stage1/tool.scores.jsonl
-  --summary reports/tool_summary.csv
+`--scores runs/stage1/*.scores.jsonl` (alone or with `--ranked`) adds already-scored methods to the
+summary without packing them again, e.g. a method run later or ranked on another machine.
 
-The tool path never calls pack_bundle. CSV groups are per solver, explicitly
-unbudgeted, with 95% percentile bootstrap CIs (1000 resamples, seed=0). T11 can
-reuse score_tool_row/summarize_tool_rows when its budgeted runner is available.
+For each `<name>.ranked.jsonl` it writes `<out-dir>/<name>.scores.jsonl`, one line per task,
+scored on the packed bundle rather than the raw ranking, so every method is compared at the
+same budget. Gold comes from the pinned pool (`load_pool`); methods never see it.
+
+The summary CSV has one row per method over all tasks (`tasks=all`), plus a `tasks=answered`
+supplement for methods that left some bundles empty (decision 0010): `n_tasks`, then
+`<metric>_mean`, `_ci_low` and `_ci_high` for each metric, with 95% percentile bootstrap CIs
+(1,000 resamples, seed=0).
+The solvers' tokenizers are identical (tests/test_tokenizer.py), so one bundle serves both.
 """
 
 from __future__ import annotations
@@ -25,111 +28,150 @@ from collections import defaultdict
 from pathlib import Path
 from statistics import mean
 
-from cvc.bundle import fill_content, render_span
+from cvc.bundle import Span, pack_bundle
+from cvc.contract import validate_ranked_line
 from cvc.stage1 import file_scores, line_scores, useful_per_token
 from cvc.tasks import Task, load_pool, make_read_lines, repo_at
-from cvc.trajectories import viewed_spans
+
+BUDGET = 8192
+TOKENIZER = "Qwen/Qwen3-4B-Instruct-2507"
+METRICS = (
+    "file_precision", "file_recall", "file_f1",
+    "line_precision", "line_recall", "line_f1",
+    "useful_per_token", "n_tokens", "latency_s", "gpu_s",
+)
 
 
-def score_tool_row(task: Task, solver: str, trajectory: Path, repo: Path, count_tokens) -> dict:
-    document = json.loads(trajectory.read_text())
-    recorded_id = document.get('instance_id') if isinstance(document, dict) else None
-    if recorded_id is not None and recorded_id not in {task.issue.instance_id, task.issue.original_inst_id}:
-        raise ValueError(f'trajectory instance_id {recorded_id!r} does not match task')
-    ranked = viewed_spans(trajectory)
-    spans = fill_content(ranked, make_read_lines(repo))
-    return {
-        'instance_id': task.issue.instance_id,
-        'original_inst_id': task.issue.original_inst_id,
-        'method': 'tool', 'solver': solver, 'label': 'tool (unbudgeted)',
-        'budget_tokens': None, 'budget_matched': False,
-        'trajectory': str(trajectory), 'base_commit': task.issue.base_commit,
-        'file': file_scores(spans, task.gold)._asdict(),
-        'line': line_scores(spans, task.gold)._asdict(),
-        'useful_per_token': useful_per_token(spans, task.gold, count_tokens),
-        'n_tokens': count_tokens(''.join(render_span(s) for s in spans)),
-        'viewed_spans': len(ranked), 'scored_spans': len(spans),
-        # Edited/new files can differ from the base checkout; disclose dropped ranges.
-        'dropped_spans': len(ranked) - len(spans),
-    }
+def _read_ranked(ranked: Path, by_id: dict[str, Task]) -> list[dict]:
+    """Parse and check every line before any checkout, so a bad file fails fast."""
+    lines = [json.loads(line) for line in ranked.read_text().splitlines() if line.strip()]
+    seen: set[str] = set()
+    for d in lines:
+        validate_ranked_line(d)
+        iid = d["instance_id"]
+        if iid in seen:
+            raise ValueError(f"{ranked.name}: duplicate instance_id {iid}")
+        if iid not in by_id:
+            raise ValueError(f"{ranked.name}: instance_id {iid} is not in the pool")
+        seen.add(iid)
+    return lines
 
 
-def summarize_tool_rows(rows: list[dict]) -> list[dict]:
-    groups = defaultdict(list)
-    for row in rows:
-        groups[row['solver']].append(row)
-    summaries = []
-    for solver, group in sorted(groups.items()):
-        summary = {'method': 'tool', 'solver': solver, 'label': 'tool (unbudgeted)',
-                   'budget_tokens': None, 'budget_matched': False, 'n_tasks': len(group)}
-        metrics = {'file_f1': [r['file']['f1'] for r in group],
-                   'line_f1': [r['line']['f1'] for r in group],
-                   'useful_per_token': [r['useful_per_token'] for r in group],
-                   'n_tokens': [r['n_tokens'] for r in group]}
-        for metric, values in metrics.items():
-            rng = random.Random(0)
-            samples = sorted(mean(rng.choices(values, k=len(values))) for _ in range(1000))
-            summary.update({metric + '_mean': mean(values), metric + '_ci_low': samples[24],
-                            metric + '_ci_high': samples[974]})
-        summaries.append(summary)
-    return summaries
-
-
-def main(argv=None) -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--tool-manifest', type=Path, required=True)
-    parser.add_argument('--repos-dir', type=Path, required=True)
-    parser.add_argument('--out', type=Path, required=True)
-    parser.add_argument('--summary', type=Path, required=True)
-    args = parser.parse_args(argv)
-    if args.out == args.summary or args.out.exists() or args.summary.exists():
-        parser.error('output and summary must be distinct new paths')
-    entries = [json.loads(line) for line in args.tool_manifest.read_text().splitlines() if line.strip()]
-    if not entries:
-        parser.error('tool manifest is empty')
-    # Validate the entire manifest before any downloads or checkouts.
-    seen = set()
-    for entry in entries:
-        for field in ('instance_id', 'solver', 'trajectory'):
-            if not isinstance(entry.get(field), str) or not entry[field]:
-                parser.error(f'manifest requires nonempty {field}')
-        key = (entry['instance_id'], entry['solver'])
-        if key in seen:
-            parser.error(f'duplicate task/solver: {key}')
-        seen.add(key)
-    tasks = {key: t for t in load_pool() for key in (t.issue.instance_id, t.issue.original_inst_id)}
-    from transformers import AutoTokenizer
-
-    tokenizers = {}
+def score_ranked_file(
+    ranked: Path, tasks: list[Task], repos_dir: Path, out_dir: Path, count_tokens,
+    budget: int = BUDGET,
+) -> Path:
+    """Pack and score every task in `<name>.ranked.jsonl`; return the scores path."""
+    method = ranked.name.removesuffix(".ranked.jsonl")
+    by_id = {t.issue.instance_id: t for t in tasks}
+    lines = _read_ranked(ranked, by_id)
     rows = []
-    canonical_seen = set()
-    for entry in entries:
-        task = tasks[entry['instance_id']]
-        solver = entry['solver']
-        key = (task.issue.instance_id, solver)
-        if key in canonical_seen:
-            parser.error(f'duplicate canonical task/solver: {key}')
-        canonical_seen.add(key)
-        if solver not in tokenizers:
-            tokenizers[solver] = AutoTokenizer.from_pretrained(solver)
-        trajectory = args.tool_manifest.parent / entry['trajectory']
-        with repo_at(task.issue.repo_url, task.issue.base_commit, args.repos_dir) as repo:
-            rows.append(score_tool_row(task, solver, trajectory, repo,
-                        lambda text: len(tokenizers[solver].encode(text, add_special_tokens=False))))
-    summaries = summarize_tool_rows(rows)
-    for path in (args.out, args.summary):
-        path.parent.mkdir(parents=True, exist_ok=True)
-    # Refuse to overwrite previous experimental results.
-    if args.out.exists() or args.summary.exists():
-        parser.error('output or summary already exists; choose new paths')
-    with args.out.open('x') as stream:
-        for row in rows:
-            stream.write(json.dumps(row) + '\n')
-    with args.summary.open('x', newline='') as stream:
-        writer = csv.DictWriter(stream, fieldnames=list(summaries[0]))
+    for d in lines:
+        task = by_id[d["instance_id"]]
+        spans = [Span(s["file"], s["start_line"], s["end_line"]) for s in d["spans"]]
+        with repo_at(task.issue.repo_url, task.issue.base_commit, repos_dir) as repo:
+            b = pack_bundle(
+                task.issue.instance_id, method, spans, make_read_lines(repo), count_tokens,
+                budget=budget, latency_s=d["latency_s"], gpu_s=d["gpu_s"],
+            )
+        rows.append({
+            "instance_id": b.instance_id,
+            "method": method,
+            "file": file_scores(b.spans, task.gold)._asdict(),
+            "line": line_scores(b.spans, task.gold)._asdict(),
+            "useful_per_token": useful_per_token(b.spans, task.gold, count_tokens),
+            "n_tokens": b.n_tokens,
+            "latency_s": b.latency_s,
+            "gpu_s": b.gpu_s,
+            "n_spans": len(b.spans),
+            "dropped": b.dropped,
+        })
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out = out_dir / f"{method}.scores.jsonl"
+    out.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    return out
+
+
+def _metric(row: dict, metric: str) -> float:
+    level, _, part = metric.partition("_")
+    if level in ("file", "line") and part in ("precision", "recall", "f1"):
+        return row[level][part]
+    return row[metric]
+
+
+def bootstrap_ci(values: list[float], n: int = 1000, seed: int = 0) -> tuple[float, float]:
+    """95% percentile bootstrap CI of the mean."""
+    rng = random.Random(seed)
+    means = sorted(mean(rng.choices(values, k=len(values))) for _ in range(n))
+    return means[round(0.025 * n) - 1], means[round(0.975 * n) - 1]
+
+
+def _summary_row(method: str, tasks: str, group: list[dict]) -> dict:
+    row: dict = {"method": method, "tasks": tasks, "budget_tokens": BUDGET, "n_tasks": len(group)}
+    for metric in METRICS:
+        values = [_metric(r, metric) for r in group]
+        low, high = bootstrap_ci(values)
+        row |= {f"{metric}_mean": mean(values), f"{metric}_ci_low": low, f"{metric}_ci_high": high}
+    return row
+
+
+def summarize(rows: list[dict]) -> list[dict]:
+    """Per method, sorted by name: a `tasks=all` row over every task (empty bundles score 0),
+    plus a `tasks=answered` supplement over non-empty bundles when any are empty (decision 0010)."""
+    groups: dict[str, list[dict]] = defaultdict(list)
+    for r in rows:
+        groups[r["method"]].append(r)
+    summary = []
+    for method, group in sorted(groups.items()):
+        summary.append(_summary_row(method, "all", group))
+        answered = [r for r in group if r["n_spans"] > 0]
+        if len(answered) < len(group):
+            summary.append(_summary_row(method, "answered", answered))
+    return summary
+
+
+def write_summary(path: Path, summary: list[dict]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=list(summary[0]))
         writer.writeheader()
-        writer.writerows(summaries)
+        writer.writerows(summary)
 
 
-if __name__ == '__main__':
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--ranked", type=Path, nargs="+", default=[])
+    ap.add_argument("--scores", type=Path, nargs="+", default=[],
+                    help="already-scored <name>.scores.jsonl files to include in the summary as is")
+    ap.add_argument("--repos-dir", type=Path)
+    ap.add_argument("--out-dir", type=Path, default=Path("runs/stage1"))
+    ap.add_argument("--summary", type=Path, default=Path("reports/stage1_summary.csv"))
+    ap.add_argument("--tokenizer", default=TOKENIZER)
+    args = ap.parse_args(argv)
+    if not args.ranked and not args.scores:
+        ap.error("give --ranked and/or --scores")
+    if args.ranked and args.repos_dir is None:
+        ap.error("--ranked needs --repos-dir")
+
+    rows = []
+    for scores in args.scores:
+        rows += [json.loads(line) for line in scores.read_text().splitlines() if line.strip()]
+    if args.ranked:
+        from transformers import AutoTokenizer
+
+        tok = AutoTokenizer.from_pretrained(args.tokenizer)
+
+        def count_tokens(text: str) -> int:
+            return len(tok.encode(text, add_special_tokens=False))
+
+        tasks = load_pool()
+    for ranked in args.ranked:
+        out = score_ranked_file(ranked, tasks, args.repos_dir, args.out_dir, count_tokens)
+        rows += [json.loads(line) for line in out.read_text().splitlines()]
+        print(f"{ranked.name}: scored -> {out}")
+    write_summary(args.summary, summarize(rows))
+    print(f"summary -> {args.summary}")
+
+
+if __name__ == "__main__":
     main()

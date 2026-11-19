@@ -1,5 +1,6 @@
 """T9: real Aider integration plus independently specified adapter behaviour."""
 
+import sys
 from types import SimpleNamespace
 
 import pytest
@@ -27,6 +28,42 @@ def test_ranges_valid(make_issue, tiny_repo, aider_available):
 
 def test_output_matches_contract(make_issue, tiny_repo, to_line, aider_available):
     validate_ranked_line(to_line(retrieve(make_issue("memoize grows without bound"), tiny_repo)))
+
+
+def test_tags_reach_ranking_once_in_stable_order(tiny_repo, aider_available):
+    mapper = repomap._mapper(tiny_repo)
+    for path in repomap._source_files(tiny_repo):
+        tags = list(mapper.get_tags(str(path), path.relative_to(tiny_repo).as_posix()))
+        assert tags and tags == sorted(set(tags))
+
+
+class Exec(Exception):
+    pass
+
+
+def test_cli_reexecs_with_fixed_hash_seed(monkeypatch):
+    seen = {}
+
+    def execve(path, argv, env):
+        seen.update(argv=argv, seed=env["PYTHONHASHSEED"])
+        raise Exec
+
+    monkeypatch.setenv("PYTHONHASHSEED", "1")
+    monkeypatch.setattr(sys, "argv", ["repomap.py", "--pool", "p.jsonl"])
+    monkeypatch.setattr(repomap.os, "execve", execve)
+    monkeypatch.setattr(repomap, "run_method", lambda retrieve: pytest.fail("ran unpinned"))
+    with pytest.raises(Exec):
+        repomap.main()
+    assert seen == {"argv": [sys.executable, "-m", "cvc.methods.repomap", "--pool", "p.jsonl"], "seed": "0"}
+
+
+def test_cli_runs_directly_when_hash_seed_pinned(monkeypatch):
+    ran = []
+    monkeypatch.setenv("PYTHONHASHSEED", "0")
+    monkeypatch.setattr(repomap.os, "execve", lambda *args: pytest.fail("re-exec loop"))
+    monkeypatch.setattr(repomap, "run_method", ran.append)
+    repomap.main()
+    assert ran == [repomap.retrieve]
 
 
 def tag(file, line, name):

@@ -1,7 +1,7 @@
 # 0006: G1 L4 connectivity pilot uses a 65,536-token context cap
 
 - Status: accepted
-- Date: 2026-11-05 · Decided by: coding assistant within the authorized G1 repair
+- Date: 2026-11-05 · Decided by: Byeolah (G1 repair)
 - Affects: G1 dev pilot only; infra/RUNBOOK.md; spec §7 deviation log
 
 ## Context
