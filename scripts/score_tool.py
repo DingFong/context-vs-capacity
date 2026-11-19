@@ -1,4 +1,4 @@
-"""T12 tool-only Stage 1 scoring entrypoint; T11 bundle runner is not present yet.
+"""Score the `tool` condition from OpenHands trajectories (T12, decision 0007).
 
 Manifest JSONL: {instance_id, solver, trajectory}, one run per task/solver.
 instance_id may be the ContextBench ID or original SWE-bench ID. Trajectory paths
@@ -6,13 +6,14 @@ are relative to the manifest. solver is the Hugging Face tokenizer/model ID.
 Gold comes from the pinned evaluation pool; source text is read at base_commit.
 No trajectory commands are executed and no model inference is performed.
 
-Example: uv run python scripts/pack_and_score.py --tool-manifest runs/tool.jsonl
+Example: uv run python scripts/score_tool.py --tool-manifest runs/tool.jsonl
   --repos-dir runs/repos --out runs/stage1/tool.scores.jsonl
   --summary reports/tool_summary.csv
 
 The tool path never calls pack_bundle. CSV groups are per solver, explicitly
-unbudgeted, with 95% percentile bootstrap CIs (1000 resamples, seed=0). T11 can
-reuse score_tool_row/summarize_tool_rows when its budgeted runner is available.
+unbudgeted, with 95% percentile bootstrap CIs (1000 resamples, seed=0). The
+scoring itself is in cvc.tool_scoring; the budgeted Stage 1 runner is
+scripts/pack_and_score.py (T11).
 """
 
 from __future__ import annotations
@@ -20,59 +21,10 @@ from __future__ import annotations
 import argparse
 import csv
 import json
-import random
-from collections import defaultdict
 from pathlib import Path
-from statistics import mean
 
-from cvc.bundle import fill_content, render_span
-from cvc.stage1 import file_scores, line_scores, useful_per_token
-from cvc.tasks import Task, load_pool, make_read_lines, repo_at
-from cvc.trajectories import viewed_spans
-
-
-def score_tool_row(task: Task, solver: str, trajectory: Path, repo: Path, count_tokens) -> dict:
-    document = json.loads(trajectory.read_text())
-    recorded_id = document.get('instance_id') if isinstance(document, dict) else None
-    if recorded_id is not None and recorded_id not in {task.issue.instance_id, task.issue.original_inst_id}:
-        raise ValueError(f'trajectory instance_id {recorded_id!r} does not match task')
-    ranked = viewed_spans(trajectory)
-    spans = fill_content(ranked, make_read_lines(repo))
-    return {
-        'instance_id': task.issue.instance_id,
-        'original_inst_id': task.issue.original_inst_id,
-        'method': 'tool', 'solver': solver, 'label': 'tool (unbudgeted)',
-        'budget_tokens': None, 'budget_matched': False,
-        'trajectory': str(trajectory), 'base_commit': task.issue.base_commit,
-        'file': file_scores(spans, task.gold)._asdict(),
-        'line': line_scores(spans, task.gold)._asdict(),
-        'useful_per_token': useful_per_token(spans, task.gold, count_tokens),
-        'n_tokens': count_tokens(''.join(render_span(s) for s in spans)),
-        'viewed_spans': len(ranked), 'scored_spans': len(spans),
-        # Edited/new files can differ from the base checkout; disclose dropped ranges.
-        'dropped_spans': len(ranked) - len(spans),
-    }
-
-
-def summarize_tool_rows(rows: list[dict]) -> list[dict]:
-    groups = defaultdict(list)
-    for row in rows:
-        groups[row['solver']].append(row)
-    summaries = []
-    for solver, group in sorted(groups.items()):
-        summary = {'method': 'tool', 'solver': solver, 'label': 'tool (unbudgeted)',
-                   'budget_tokens': None, 'budget_matched': False, 'n_tasks': len(group)}
-        metrics = {'file_f1': [r['file']['f1'] for r in group],
-                   'line_f1': [r['line']['f1'] for r in group],
-                   'useful_per_token': [r['useful_per_token'] for r in group],
-                   'n_tokens': [r['n_tokens'] for r in group]}
-        for metric, values in metrics.items():
-            rng = random.Random(0)
-            samples = sorted(mean(rng.choices(values, k=len(values))) for _ in range(1000))
-            summary.update({metric + '_mean': mean(values), metric + '_ci_low': samples[24],
-                            metric + '_ci_high': samples[974]})
-        summaries.append(summary)
-    return summaries
+from cvc.tasks import load_pool, repo_at
+from cvc.tool_scoring import score_tool_row, summarize_tool_rows
 
 
 def main(argv=None) -> None:
@@ -98,18 +50,23 @@ def main(argv=None) -> None:
             parser.error(f'duplicate task/solver: {key}')
         seen.add(key)
     tasks = {key: t for t in load_pool() for key in (t.issue.instance_id, t.issue.original_inst_id)}
+    canonical_seen = set()
+    for entry in entries:
+        if entry['instance_id'] not in tasks:
+            parser.error(f"instance_id not in the pool: {entry['instance_id']}")
+        if not (args.tool_manifest.parent / entry['trajectory']).is_file():
+            parser.error(f"trajectory not found: {entry['trajectory']}")
+        key = (tasks[entry['instance_id']].issue.instance_id, entry['solver'])
+        if key in canonical_seen:
+            parser.error(f'duplicate canonical task/solver: {key}')
+        canonical_seen.add(key)
     from transformers import AutoTokenizer
 
     tokenizers = {}
     rows = []
-    canonical_seen = set()
     for entry in entries:
         task = tasks[entry['instance_id']]
         solver = entry['solver']
-        key = (task.issue.instance_id, solver)
-        if key in canonical_seen:
-            parser.error(f'duplicate canonical task/solver: {key}')
-        canonical_seen.add(key)
         if solver not in tokenizers:
             tokenizers[solver] = AutoTokenizer.from_pretrained(solver)
         trajectory = args.tool_manifest.parent / entry['trajectory']
