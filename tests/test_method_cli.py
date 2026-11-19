@@ -60,6 +60,28 @@ def test_retrieve_may_report_gpu_seconds(pool_file, tmp_path):
     assert line["gpu_s"] == 1.5
 
 
+def test_retrieve_may_report_time_spent_before_the_call(pool_file, tmp_path):
+    # e.g. CodeScout: the agent ran earlier; retrieve() only converts its answer.
+    (line,) = run(pool_file, tmp_path, lambda issue, repo: ([], 1.5, 30.0))
+    assert 30.0 <= line["latency_s"] < 31.0
+    assert line["gpu_s"] == 1.5
+
+
 def test_contract_violation_raises(pool_file, tmp_path):
     with pytest.raises(ValueError, match="file"):
         run(pool_file, tmp_path, lambda issue, repo: [{"file": "/abs/x.py", "start_line": 1, "end_line": 2}])
+
+
+def test_each_line_is_on_disk_before_the_next_issue_runs(pool_file, tmp_path):
+    # A preempted Slurm job must keep every finished line; buffered output is lost on SIGKILL.
+    issue = json.loads(pool_file.read_text())
+    pool_file.write_text(json.dumps(issue) + "\n" + json.dumps({**issue, "instance_id": "cb-2"}) + "\n")
+    out = tmp_path / "out" / "m.ranked.jsonl"
+    on_disk = []
+
+    def retrieve(issue, repo):
+        on_disk.append(out.read_text().count("\n"))
+        return []
+
+    run(pool_file, tmp_path, retrieve)
+    assert on_disk == [0, 1]
