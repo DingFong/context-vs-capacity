@@ -27,7 +27,7 @@ Two reasons to go beyond GPU-seconds and resolve rate:
 | 1 | Resolve rate | Official SWE-bench harness | per-instance `report.json` |
 | 2 | Cost per task and per resolved task, GPU-seconds | Retrieval GPU-seconds + solver GPU-seconds (the hardware plan's rule: sum of vLLM server-side time over the task's requests) | Stage 1 outputs, vLLM metrics |
 | 3 | Tokens, steps, wall time | Input tokens (bundle tokens shown separately), output tokens, agent steps, end-to-end wall time | OpenHands output, Stage 1 bundle |
-| 4 | Memory footprint and memory-time | Footprint = model weights ÷ concurrency + the task's peak KV cache + fixed overhead, in GB. Memory-time = footprint × solver GPU-seconds, in GB·s, per task and per resolved task | vLLM `/metrics`, serving config |
+| 4 | Memory footprint and memory-time | Runs use concurrency 1 (one agent per GPU at a time, Ting-Feng 2026-11-19); higher concurrency only if time allows (P1 item 2). Footprint = model weights + the task's peak KV cache + fixed overhead, in GB. Memory-time = footprint × solver GPU-seconds, in GB·s, per task and per resolved task | vLLM `/metrics`, serving config |
 | 5 | Patch location | Does the model's patch edit the gold patch's files, and its functions? File hit and function hit, 0 or 1 per task | Model patch vs gold patch locations (the gold files used in the T10 file-F1 check) |
 | 6 | Partial test pass | Fraction of FAIL_TO_PASS tests that pass; number of PASS_TO_PASS tests broken | per-instance `report.json` |
 | 7 | Automatic failure type | One per unresolved task: no patch; patch does not apply; step or context limit; wrong file (item 5 = 0); right file, wrong fix | items 5–6, OpenHands output |
@@ -39,7 +39,7 @@ Statistics: every comparison is paired on the same tasks. Resolve rate uses McNe
 | # | Metric | Extra work |
 |---|---|---|
 | 1 | Steps and tokens before the first edit (how much exploration a bundle saves) | Trajectory parser from T12 (PR #24, not yet merged) |
-| 2 | Throughput: tasks per GPU-hour at the largest concurrency that fits on one card | A concurrency sweep (1, 2, 4, 8 agents) per solver, about half a day to a day of Insomnia time; no credit |
+| 2 | Throughput: tasks per GPU-hour at the largest concurrency that fits on one card. If it is run, weights in item P0-4 are shared: weights ÷ concurrency per task | A concurrency sweep (1, 2, 4, 8 agents) per solver, about half a day to a day of Insomnia time; no credit |
 | 3 | Dollar estimate on the cheapest card that fits each solver (L4 for the 4B, a 48 GB card for the 30B) | Arithmetic only. Labeled a proxy, because the time is measured on the timed card, not on that card |
 | 4 | Prefill vs decode GPU time | vLLM metrics, if H2 shows they are split |
 | 5 | Hand-read failure trajectories, about 10 per solver | Reading time |
