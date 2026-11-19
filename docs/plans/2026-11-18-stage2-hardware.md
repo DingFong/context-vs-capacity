@@ -7,7 +7,7 @@
 1. **Get the files.** The plan and scripts are on `main`. On Insomnia, in your checkout of `context-vs-capacity` (department scratch, as for T11): `git switch main && git pull`. Run every command below from the repo root.
 2. **Pick a test** from the table and say so in the issue, so two people do not run the same one. Tests on Insomnia need the Columbia VPN. The "Where" column says which machine each test needs.
 3. **Report** in the GitHub issue "Stage 2 hardware tests": one comment per test, starting with its number and pass/fail (e.g. "H1: pass"), with the outputs the test asks for. A failure is a useful result: post the error. Ting-Feng copies the results into the table at the end.
-4. **Spending:** only H3 uses credit (about $1–2): ask Ting-Feng before you start it. Stop the VM when you finish.
+4. **Spending:** only H3 uses credit (about $1–2, approved by Ting-Feng on 2026-11-18; no need to ask). Stop the VM when you finish.
 
 ## Why we need a test
 Stage 2 needs four things from hardware:
