@@ -2,15 +2,23 @@
 
 Codex reads this file directly; Claude Code reads it through `CLAUDE.md`. Humans: start with `README.md`.
 
-- **Spec (binding):** `docs/specs/2026-10-17-context-vs-capacity-design.md`. **Plan:** `docs/plans/2026-10-18-midpoint-plan.md`. **Data:** `docs/data.md`.
+- **Spec (binding):** `docs/specs/2026-10-17-context-vs-capacity-design.md`. **Plans:** `docs/plans/2026-10-18-midpoint-plan.md` (to the midpoint), `docs/plans/2026-11-19-stage2-plan.md` (Stage 2). **Data:** `docs/data.md`.
 - **Decisions:** every choice that changes the spec, plan, models, data, compute, or schedule gets a numbered file in `docs/decisions/` copied from `0000-template.md`, plus a line here. Never rewrite an accepted record; supersede it. Index:
   - 0001 Solver pair: Qwen3-4B-Instruct-2507 + Qwen3-Coder-30B-A3B (BF16)
   - 0002 Pool: ContextBench `default`, source == Verified (313, rev c2855792); gold = line ranges
   - 0003 OpenHands harness with 3-day timebox; baseline = `tool`; BM25 Stage-1 only
-  - 0004 Timed runs on one A100 80GB; Insomnia for dev/Stage 1; midpoint = plan B
+  - 0004 Timed runs on one A100 80GB; Insomnia for dev/Stage 1; midpoint = plan B (midpoint scope superseded by 0011; A100 80GB superseded by 0014)
   - 0005 Environment setup shared: everyone does T1; G1 is a joint session (Byeolah drives)
   - 0006 G1 L4 dev pilot: 65,536-token context, one sequence; 128K target and G2 unchanged
   - 0007 Tool trajectory accounting: successful visible reads, deduplicated and unbudgeted per solver
+  - 0008 T13 (cost accounting) moves from Byeolah to Victor
+  - 0009 CodeScout names: globals count; a missing/wrong class resolves to the one definition of that name in the file (`--strict-names` for the sensitivity check)
+  - 0010 CodeScout's empty tasks score 0 in the Stage 1 mean over all 313; answered-only mean reported alongside
+  - 0011 Midpoint = taxonomy + Stage 1 for the four bundle methods + G1; G2, G3, E1, `tool` row and T13 move after the midpoint
+  - 0012 Stage 2 = 4B-only cost study (tool, semantic, CodeScout, oracle, BM25 if time; no RepoMap) + one 30B FP8 `tool` reference; metrics split into must-have (P0) and nice-to-have (P1); E1 keeps 4B `oracle-loc` (50 runs)
+  - 0013 The 30B also runs with the best 4B bundle (rule fixed before the 4B grid), same tasks as 30B `tool`, only if the budget pilot allows
+  - 0014 Stage 2 fits one 48 GB GPU (L40S preferred): 4B BF16 + 30B FP8, 64K context, no 30B BF16 run (FP8 checked against CodeScout's published 45.2%)
+  - 0015 (proposed) If H1/H3 fail and no GCP G4 by 2026-11-22: Stage 2 = 4B only on GCP L4; 30B only as the published 45.2%
 - **Context methods** (`src/cvc/methods/<name>.py`): implement only `retrieve(issue, repo)` and follow the file's docstring. Read only the `IssueInput` and the checked-out repo, never gold context, patches or tests. Return ranked, unbounded, repo-relative line ranges; do not truncate to the budget. When the pre-written tests in `tests/methods/test_<name>.py` report `XPASS(strict)`, delete their `pending` marker.
 - **Tests:** `uv run pytest` must stay green (network tests: `uv run pytest -m network`). Write a failing test before new behaviour.
 - **Progress:** append one line per finished task to `reports/PROGRESS.md` (task, commit, test command, result) and close the task's GitHub issue.

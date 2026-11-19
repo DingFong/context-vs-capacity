@@ -4,6 +4,8 @@
 >
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+> **Narrowed on 2026-11-13 by [decision 0011](../decisions/0011-midpoint-stage1-only.md):** the midpoint covers the taxonomy, Stage 1 for the four bundle methods, and G1. G2, G3, E1 (T14–T16), the `tool` Stage 1 row (T12) and T13 move after the midpoint.
+
 **Goal:** By Nov 9 we must have:
 - the three feasibility gates passed, or their fallbacks chosen
 - Stage 1 results for every bundle method
@@ -24,7 +26,7 @@ Agent runs use the OpenHands benchmarks fork that CodeScout used: `swebench-infe
 
 **Spec:** `docs/specs/2026-10-17-context-vs-capacity-design.md`
 
-**After the midpoint:** a second plan will be written once G2 and G3 have settled N, the concurrency and the platform.
+**After the midpoint:** replaced by `docs/plans/2026-11-19-stage2-plan.md` (2026-11-19).
 
 ## Global Constraints
 
@@ -55,12 +57,12 @@ Agent runs use the OpenHands benchmarks fork that CodeScout used: `swebench-infe
 
 ## Who does what, week by week
 
-Roles follow the proposal, rebalanced so that Ting-Feng is not the only person on the critical path. Assigning BM25, trajectories and cost to Byeolah, and the runner to Victor, is **a suggestion**; the team confirms it.
+Roles follow the proposal, rebalanced so that Ting-Feng is not the only person on the critical path. Assigning BM25 and trajectories to Byeolah, and the runner and cost to Victor (decision 0008), is **a suggestion**; the team confirms it.
 
 | Week | Ting-Feng | Byeolah | Siri | Victor |
 |---|---|---|---|---|
 | Oct 19–25 | T2–T5 shared core (done). T1 own access. T6 G1 joint session (joins if possible) | T1 own access. **T6 G1 joint session (drives)**. T7 BM25 | T1 own access. T6 G1 session. T8 semantic. T17 reading split | T1 own access. T6 G1 session. T9 RepoMap |
-| Oct 26–Nov 1 | T10 CodeScout. **T14 G2** | T12 trajectory spans. T13 cost | T8 finish. T17 taxonomy | T9 finish. **T11 runner and Insomnia job** |
+| Oct 26–Nov 1 | T10 CodeScout. **T14 G2** | T12 trajectory spans (after G1) | T8 finish. T17 taxonomy | T9 finish. **T11 runner and Insomnia job**. T13 cost |
 | Nov 2–8 | **T15 G3**. T16 (`oracle-loc`) | T16 (`tool`) | T17 literature table. T18 report | T18 report |
 | **Nov 9** | Midpoint report (T18), all members | | | |
 
@@ -273,7 +275,7 @@ Files: `src/cvc/trajectories.py` and `tests/test_trajectories.py`, using the fix
 - [ ] Implement `viewed_spans(traj_path: Path) -> list[Span]`, covering file-read actions and `cat`, `sed -n`, `head` and `rg -n`. Watch the tests PASS. Commit with explicit `git add`.
 - [ ] In `scripts/pack_and_score.py` (created by T11), report the `tool` rows per solver, **unbudgeted** and labeled as such (spec §4.3).
 
-### Task 13: Cost accounting and budget extrapolation — Byeolah
+### Task 13: Cost accounting and budget extrapolation — Victor (decision 0008)
 
 **Files:** Create `src/cvc/cost.py`, `scripts/estimate_budget.py`. Test: `tests/test_cost.py`.
 

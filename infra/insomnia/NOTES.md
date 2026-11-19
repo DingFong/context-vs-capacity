@@ -9,6 +9,8 @@
 ## Additional access verification
 
 - `bk2833` (Oct 23, 2026): Successfully connected via Columbia VPN. Login node: `2402-login-001`. Confirmed `sinfo -o "%P %G" | sort -u` output matches the existing GPU partition listing.
+- `ct3316`: Successfully connected via Columbia VPN.
+  Login node: `2402-login-002`.
 
 ## Output of: sinfo -o "%P %G" | sort -u
 
