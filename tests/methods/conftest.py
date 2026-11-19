@@ -27,7 +27,7 @@ def make_issue():
 def to_line():
     """Wrap retrieve() output the way the shared CLI does, so tests can call validate_ranked_line."""
     def wrap(result) -> dict:
-        spans, gpu_s = result if isinstance(result, tuple) else (result, 0.0)
-        return {"instance_id": "cb-test", "spans": spans, "latency_s": 0.0, "gpu_s": gpu_s}
+        spans, gpu_s, earlier_s = (*result, 0.0)[:3] if isinstance(result, tuple) else (result, 0.0, 0.0)
+        return {"instance_id": "cb-test", "spans": spans, "latency_s": earlier_s, "gpu_s": gpu_s}
 
     return wrap

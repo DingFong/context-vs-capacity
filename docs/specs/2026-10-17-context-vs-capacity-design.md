@@ -94,6 +94,8 @@ The reproduction and the main experiment give the solver different inputs, so we
 - `tool`: the context the solver actually viewed, measured from its Stage 2 runs. It is reported **per solver, without the 8K cap**. It is not budget-matched, so it cannot be compared directly with the bundle methods.
 - `bm25` (Stage 1 only, no Stage 2 runs): an independent lexical retriever. It runs BM25 over the issue text and packs the results into the same 8K bundle. It is the classic baseline from the SWE-bench paper, and it gives us a non-agentic, budget-matched reference. *(Claude's call, delegated by Ting-Feng, 2026-10-18)*
 
+> **Changed by [decision 0012](../decisions/0012-stage2-focused-4b-cost-study.md) (accepted 2026-11-19), with decisions 0013 and 0014:** Stage 2 runs the 4B only on `tool`, `semantic`, `codescout` and `oracle` (plus `bm25` if time allows; no `repomap`), all on `data/subset50.jsonl`. E1 keeps the 4B `tool` + `oracle-loc` rows; there is no 30B `oracle-loc`. The 30B runs in its official FP8 checkpoint on `tool`, plus the best 4B bundle if the budget pilot allows (0013). The 4B total is 250–300 runs, the 30B 50–100. The run counts below are the original design.
+
 **Run counts (Stage 2).**
 - E2 is 2 solvers × 5 conditions × N tasks.
 - E1 adds `oracle-loc` runs (2 × N).
@@ -108,6 +110,8 @@ Each task–configuration pair runs once, using the model-recommended decoding s
 - **Rule:** span text is always re-read from the source file at `base_commit`, and a duplicated line is kept once, at its highest rank. Each method ranks its snippets. The interface keeps snippets in rank order until the budget is reached, counting tokens with the solver's tokenizer. The bundle goes into the solver's first message using one fixed template for all conditions.
 
 ### 4.5 Metrics
+
+> **Changed by [decision 0012](../decisions/0012-stage2-focused-4b-cost-study.md):** the Stage 2 metrics are now split into must-have (P0) and nice-to-have (P1); the full definitions are in that decision. P0 adds, to the list below: memory footprint × solver GPU-seconds and × wall time (GB·s), the patch's file- and function-level location F1 against the gold patch, the fraction of FAIL_TO_PASS tests passed, and an automatic failure type. Primary comparisons are fixed before the runs: each bundle against `tool` on the 4B, for resolve rate and cost per resolved task, with a Holm correction; everything else is descriptive.
 
 - **Stage 1:** precision, recall and F1 at file, block and line level, using ContextBench's definitions. Also *useful context per token* (gold-overlapping tokens ÷ bundle tokens), plus acquisition latency and GPU-seconds.
 - **Stage 2:**
@@ -125,6 +129,8 @@ Each task–configuration pair runs once, using the model-recommended decoding s
   - ContextBench's correlation between recall and success
 
 ### 4.6 Cost accounting
+
+> **Changed by [decision 0012](../decisions/0012-stage2-focused-4b-cost-study.md) and the [Stage 2 hardware plan](../plans/2026-11-18-stage2-hardware.md#measurement-rules-for-any-setup-decision-0016-will-fix-them):** concurrency is 1 (one agent per GPU). Solver GPU-seconds = the sum of vLLM server-side processing time over a task's requests, which replaces the batch rule below. CPU retrieval counts 0 GPU-seconds with its latency reported; `oracle` counts 0.
 
 - The primary cost axis is **GPU-seconds per task on the timed GPU**. The cost of acquiring context counts toward each task's total.
 - Concurrency is fixed and identical for every configuration. GPU-seconds per task = the GPU wall time of a batch ÷ the number of tasks in that batch *(Claude's call)*.
@@ -145,8 +151,9 @@ Each task–configuration pair runs once, using the model-recommended decoding s
     - Maintenance falls in the **2nd week of December**, so experiments must finish by the end of November.
   - **GCP** (about $400 of course credit: 4 members × $100 on separate education billing accounts; the shared project switches billing accounts as each runs out): Stage 2 timed runs on `a2-ultragpu-1g` (1× A100 80GB, BF16), plus SWE-bench scoring with Docker. Development on an L4.
     - The A100 80GB costs about $5/hr on demand (about 80 hours of budget) or about $2.2–2.5/hr as a spot instance.
+- **[Changed by decision 0014 and 0012]** The A100 80GB was never obtained. Stage 2 is designed for one 48 GB GPU type (4B BF16, 30B FP8, 65,536-token context for both); the card and provider are being chosen with the hardware tests in `docs/plans/2026-11-18-stage2-hardware.md` and will be fixed in decision 0016.
 - **Same-hardware rule:** every timed measurement (Stage 1 timing and all of Stage 2) uses one GPU type.
-- **Budget rule:** see gate G3 (§4.8). The last-resort fallback moves Stage 2 to Insomnia: mini-swe-agent + Apptainer, with the 30B model in its official FP8 checkpoint on an L40S, stated as a limitation. Scoring stays on a cheap GCP CPU VM.
+- **Budget rule:** see gate G3 (§4.8). The last-resort fallback moves Stage 2 to Insomnia: mini-swe-agent + Apptainer, with the 30B model in its official FP8 checkpoint on an L40S, stated as a limitation. *(Decision 0014 made the FP8 30B on a 48 GB card the main design, not a last resort.)* Scoring stays on a cheap GCP CPU VM.
 - **Docker practicalities:**
   - A 150–200GB persistent disk holds the per-task images. Build the images on a cheap CPU VM, then attach the disk to the GPU VM.
   - Log GPU-seconds from the vLLM side, and log environment setup time separately.
@@ -170,8 +177,8 @@ Stage 1 does not depend on these gates and can start on Insomnia immediately.
 | Oct 19–25 | GPU quota requested (A100 80GB in 2 regions, plus an L4). Insomnia account email checked. Environment pinned. OpenHands 3-day timebox, then the fallback decision. **Gate G1** (one SWE-bench task end to end with the 4B, scored in Docker), plus one ContextBench task producing a recall number. Task pool filtered. Taxonomy reading split among members. |
 | Oct 26–Nov 1 | Stage 1 for `semantic`, `repomap`, `codescout` and `bm25` on the pool. **Gates G2 and G3**, which need the A100 80GB. |
 | Nov 2–8 | E1 for the 4B: `tool` + `oracle-loc` on 50 tasks. Midpoint report written. |
-| **Nov 9** | **Midpoint:** taxonomy and literature-table draft, Stage 1 results, 4B reproduction. |
-| Nov 10–23 | 30B reproduction. Full Stage 2 matrix. |
+| **Nov 9** | **Midpoint:** taxonomy and literature-table draft, Stage 1 results, 4B reproduction. Narrowed by decision 0011 (2026-11-13): taxonomy, Stage 1 for the four bundle methods and G1; the A100 work follows the midpoint. |
+| Nov 10–23 | 30B reproduction. Full Stage 2 matrix. *(Replaced by the Stage 2 plan, `docs/plans/2026-11-19-stage2-plan.md`, after decision 0012.)* |
 | Nov 24–Dec 1 | Cost, Pareto-frontier and failure-mode analysis. |
 | Dec 2–14 | Paper and talk. |
 
