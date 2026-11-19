@@ -153,7 +153,7 @@ Each task–configuration pair runs once, using the model-recommended decoding s
     - The A100 80GB costs about $5/hr on demand (about 80 hours of budget) or about $2.2–2.5/hr as a spot instance.
 - **[Changed by decision 0014 and 0012]** The A100 80GB was never obtained. Stage 2 is designed for one 48 GB GPU type (4B BF16, 30B FP8, 65,536-token context for both); the card and provider are being chosen with the hardware tests in `docs/plans/2026-11-18-stage2-hardware.md` and will be fixed in decision 0016.
 - **Same-hardware rule:** every timed measurement (Stage 1 timing and all of Stage 2) uses one GPU type.
-- **Budget rule:** see gate G3 (§4.8). The last-resort fallback moves Stage 2 to Insomnia: mini-swe-agent + Apptainer, with the 30B model in its official FP8 checkpoint on an L40S, stated as a limitation. Scoring stays on a cheap GCP CPU VM.
+- **Budget rule:** see gate G3 (§4.8). The last-resort fallback moves Stage 2 to Insomnia: mini-swe-agent + Apptainer, with the 30B model in its official FP8 checkpoint on an L40S, stated as a limitation. *(Decision 0014 made the FP8 30B on a 48 GB card the main design, not a last resort.)* Scoring stays on a cheap GCP CPU VM.
 - **Docker practicalities:**
   - A 150–200GB persistent disk holds the per-task images. Build the images on a cheap CPU VM, then attach the disk to the GPU VM.
   - Log GPU-seconds from the vLLM side, and log environment setup time separately.
