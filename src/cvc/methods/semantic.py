@@ -35,6 +35,9 @@ def _get_model() -> SentenceTransformer:
     global _model
     if _model is None:
         _model = SentenceTransformer(_MODEL_NAME)
+        # Stage 1 was run with this cap (Insomnia A6000 jobs 13844739-41). Without it the model
+        # uses its much longer default, so timings, memory and rankings would not match Stage 1.
+        _model.max_seq_length = 512
     return _model
 
 
