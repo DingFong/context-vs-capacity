@@ -2,7 +2,7 @@
 
 Date: November 5, 2026. Branch: `t16-tool-pilot`.
 
-The user confirmed that only G1 is complete, the current VM is an L4, and an
+Byeolah confirmed that only G1 is complete, the current VM is an L4, and an
 A100 is not available yet. No 50-task inference batch has been started.
 Spec §4.8 requires G2/G3 before scaling; decision 0004 requires the A100 for
 comparative timings. Decision 0006's L4/65,536-token exception is G1-only.
@@ -35,7 +35,7 @@ Gold locations and oracle prompts are not needed for this tool condition.
    pilot. Confirm the planned 100 E1 runs fit the approved remaining budget.
 3. Coordinate with the oracle-loc owner: same subset hashes, hardware, fork/SDK,
    serving/decoding settings, seed 0, concurrency, and 100-step maximum. Each
-   task/condition runs once. The 4B tool batch is the user's responsibility.
+   task/condition runs once. The 4B tool batch is Byeolah's responsibility.
 4. Prepare task images, retained logs, billed-time tracking, and source/config
    manifests. Run the tool-only command in the runbook after those checks.
 

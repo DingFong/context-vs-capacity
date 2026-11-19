@@ -242,7 +242,7 @@ three-working-day deadline has expired, use decision 0003's fallback instead.
 
 ### Step 2 live preflight (2026-11-05): blocked by kernel/driver mismatch
 
-User approved starting vLLM and Step 2 checks. No server or container was started
+Byeolah approved starting vLLM and Step 2 checks. No server or container was started
 because the GPU driver preflight failed. Commands actually run:
 
 ```bash
@@ -278,7 +278,7 @@ Step 2 remains incomplete and G1 remains NOT PASS.
 
 ### Driver repair (2026-11-05): GPU access restored without reboot
 
-User approved kernel/driver repair. APT simulation showed four new packages,
+Byeolah approved kernel/driver repair. APT simulation showed four new packages,
 zero upgrades and zero removals. Commands actually run:
 
 ```bash
@@ -474,7 +474,7 @@ unresolved result, artifact paths, fixture format, and validation limits.
 The original OpenHands inference harness was retained; official SWE-bench 4.1.0
 scored the patch. Mini-SWE-agent was not needed. Steps 1–5 are complete with the
 context deviation. Commit/progress bookkeeping remains; pushing and closing #6
-still require user approval. Full-suite collection remains blocked by the
+still require Byeolah's approval. Full-suite collection remains blocked by the
 previously identified missing optional BM25 dependency.
 
 ### Step 6 final local validation (2026-11-05)
@@ -496,12 +496,12 @@ The final full suite supersedes the historical missing-BM25 blocker above.
 `pyproject.toml` and `uv.lock` are unchanged. No fallback was required: original
 OpenHands inference and official SWE-bench evaluation achieved G1 PASS under
 decision 0006. Local implementation and progress commits finish local
-bookkeeping. No changes are merged to main; pushing and closing #6 await user
+bookkeeping. No changes are merged to main; pushing and closing #6 await Byeolah's
 approval under AGENTS.md. Raw runs remain ignored and available on this VM.
 
 ## T16 E1 4B tool-only Step 1 preflight (2026-11-05)
 
-User confirmed: G1 only; current VM is L4; no A100 yet. **Batch NOT LAUNCHED.**
+Byeolah confirmed: G1 only; current VM is L4; no A100 yet. **Batch NOT LAUNCHED.**
 G2/G3 and A100 configuration are prerequisites under spec §4.8 and decision
 0004. The G1 L4/64K exception (0006) is not extended to T16.
 
