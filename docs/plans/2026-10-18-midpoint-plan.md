@@ -57,12 +57,12 @@ Agent runs use the OpenHands benchmarks fork that CodeScout used: `swebench-infe
 
 ## Who does what, week by week
 
-Roles follow the proposal, rebalanced so that Ting-Feng is not the only person on the critical path. Assigning BM25, trajectories and cost to Byeolah, and the runner to Victor, is **a suggestion**; the team confirms it.
+Roles follow the proposal, rebalanced so that Ting-Feng is not the only person on the critical path. Assigning BM25 and trajectories to Byeolah, and the runner and cost to Victor (decision 0008), is **a suggestion**; the team confirms it.
 
 | Week | Ting-Feng | Byeolah | Siri | Victor |
 |---|---|---|---|---|
 | Oct 19–25 | T2–T5 shared core (done). T1 own access. T6 G1 joint session (joins if possible) | T1 own access. **T6 G1 joint session (drives)**. T7 BM25 | T1 own access. T6 G1 session. T8 semantic. T17 reading split | T1 own access. T6 G1 session. T9 RepoMap |
-| Oct 26–Nov 1 | T10 CodeScout. **T14 G2** | T12 trajectory spans. T13 cost | T8 finish. T17 taxonomy | T9 finish. **T11 runner and Insomnia job** |
+| Oct 26–Nov 1 | T10 CodeScout. **T14 G2** | T12 trajectory spans (after G1) | T8 finish. T17 taxonomy | T9 finish. **T11 runner and Insomnia job**. T13 cost |
 | Nov 2–8 | **T15 G3**. T16 (`oracle-loc`) | T16 (`tool`) | T17 literature table. T18 report | T18 report |
 | **Nov 9** | Midpoint report (T18), all members | | | |
 
@@ -275,7 +275,7 @@ Files: `src/cvc/trajectories.py` and `tests/test_trajectories.py`, using the fix
 - [ ] Implement `viewed_spans(traj_path: Path) -> list[Span]`, covering file-read actions and `cat`, `sed -n`, `head` and `rg -n`. Watch the tests PASS. Commit with explicit `git add`.
 - [ ] In `scripts/pack_and_score.py` (created by T11), report the `tool` rows per solver, **unbudgeted** and labeled as such (spec §4.3).
 
-### Task 13: Cost accounting and budget extrapolation — Byeolah
+### Task 13: Cost accounting and budget extrapolation — Victor (decision 0008)
 
 **Files:** Create `src/cvc/cost.py`, `scripts/estimate_budget.py`. Test: `tests/test_cost.py`.
 

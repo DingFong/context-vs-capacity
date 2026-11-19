@@ -9,6 +9,9 @@ Codex reads this file directly; Claude Code reads it through `CLAUDE.md`. Humans
   - 0003 OpenHands harness with 3-day timebox; baseline = `tool`; BM25 Stage-1 only
   - 0004 Timed runs on one A100 80GB; Insomnia for dev/Stage 1; midpoint = plan B (midpoint scope superseded by 0011; A100 80GB superseded by 0014)
   - 0005 Environment setup shared: everyone does T1; G1 is a joint session (Byeolah drives)
+  - 0008 T13 (cost accounting) moves from Byeolah to Victor
+  - 0009 CodeScout names: globals count; a missing/wrong class resolves to the one definition of that name in the file (`--strict-names` for the sensitivity check)
+  - 0010 CodeScout's empty tasks score 0 in the Stage 1 mean over all 313; answered-only mean reported alongside
   - 0011 Midpoint = taxonomy + Stage 1 for the four bundle methods + G1; G2, G3, E1, `tool` row and T13 move after the midpoint
   - 0012 (proposed) Stage 2 = 4B-only cost study (tool, semantic, CodeScout, oracle, BM25 if time; no RepoMap) + one 30B FP8 `tool` reference
   - 0013 The 30B also runs with the best 4B bundle (rule fixed before the 4B grid), same tasks as 30B `tool`, only if the budget pilot allows
