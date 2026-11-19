@@ -1,7 +1,7 @@
 # Progress ledger
 
 ## Next
-- Midpoint (T18) submitted 2026-11-18. Loose ends: merge #27 (CodeScout) then #30 (Stage 1 runner; re-score CodeScout), #28 (lit row) unmerged; G1 PR #22 closed unmerged (`reports/g1.md` only on `t6-harness-spike`). Waiting on Ting-Feng: push this branch and `t10-codescout`, open issue "Stage 2 hardware tests", approve H3 (~$1-2), confirm decision 0012.
+- Midpoint (T18) submitted 2026-11-18. Loose ends: merge #27 (CodeScout) then #30 (Stage 1 runner; no re-score now: spans and quality are unchanged, timing columns are provisional and get regenerated once after H7; add that note when merging #30), #28 (lit row) unmerged; G1 PR #22 closed unmerged (`reports/g1.md` only on `t6-harness-spike`). Waiting on Ting-Feng: push this branch and `t10-codescout`, open issue "Stage 2 hardware tests", approve H3 (~$1-2), confirm decision 0012.
 - T10 timing (`t10-codescout`, `60f79c3`): code follows spec §4.6, tests pass. Open fix, needs Ting-Feng's OK first: the 11/6 batch (52 tasks) hung (mean 1.22 tasks running, 315 s idle) so its gpu_s is 24.75 s vs 14.75 s for the clean 11/8 batch (261 tasks); proposal: set all 313 to 14.75 s, note why in `infra/codescout.md`, failing test first. All Stage 1 GPU timings are provisional (L4, 4 workers) until H7. `stage1_summary.csv` on `t11-runner` shows semantic gpu_s = 0 at 93 s latency: ask Siri whether it ran on CPU or did not record GPU time.
 - Stage 2 hardware: run tests H1-H8 in `docs/plans/2026-11-18-stage2-hardware.md` (GCP has no 48 GB+ card; plan = vLLM on Insomnia + OpenHands on GCP via tunnel), then decision 0015 (card, measurement rules; CPU retrieval counts as 0 GPU-s with latency reported, no dollar conversion), then semantic/CodeScout re-timing (H7) and the 5-task pilot (G3).
 
