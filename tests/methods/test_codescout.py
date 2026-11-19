@@ -160,6 +160,25 @@ def test_fork_gpu_seconds_are_batch_wall_time_over_tasks(tmp_path):
         "a": (40.0, 30.0), "b": (50.0, 30.0), "c": (30.0, 30.0)}
 
 
+def test_timing_batch_rate_applies_to_every_task(tmp_path):
+    # A batch that hung did not hold the fixed concurrency (spec §4.6), so its GPU time is not the
+    # method's cost: --timing-batch N gives every task batch N's rate. Batch 0 (a, b): 300 s / 2 = 150 s,
+    # stretched by a hang; batch 1 (c, d): 60 s / 2 = 30 s. Latency stays each task's own wall time.
+    def row(iid, start, end, wall):
+        return {"instance_id": iid, "history": [{"timestamp": start}, {"timestamp": end}],
+                "test_result": {"raw_prediction": "[]", "wall_time_seconds": wall}}
+
+    path = tmp_path / "output.jsonl"
+    path.write_text("".join(json.dumps(r) + "\n" for r in [
+        row("a", "2026-11-06T10:00:00", "2026-11-06T10:00:40", 40.0),
+        row("b", "2026-11-06T10:00:10", "2026-11-06T10:05:00", 290.0),
+        row("c", "2026-11-08T02:00:00", "2026-11-08T02:00:50", 50.0),
+        row("d", "2026-11-08T02:00:10", "2026-11-08T02:01:00", 50.0),
+    ]))
+    assert {k: (v["latency_s"], v["gpu_s"]) for k, v in load_locations(path, timing_batch=1).items()} == {
+        "a": (40.0, 30.0), "b": (290.0, 30.0), "c": (50.0, 30.0), "d": (50.0, 30.0)}
+
+
 def test_output_matches_contract(make_issue, tiny_repo, to_line):
     retrieve = make_retrieve(load_locations(FIXTURE))
     line = to_line(retrieve(make_issue("parse_frobnicator crashes on lines without '='"), tiny_repo))

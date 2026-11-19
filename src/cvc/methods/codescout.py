@@ -24,7 +24,9 @@ The agent ran before this adapter, so its time is read from the source and added
 - fork output: latency = `test_result.wall_time_seconds`. Workers share one GPU, so gpu_s follows
   spec §4.6: a batch's GPU wall time / its tasks. A batch is a run of tasks whose event histories
   overlap or follow within 10 minutes; its wall time is first event to last. A row without event
-  timestamps is taken to have had the GPU to itself (gpu_s = wall time).
+  timestamps is taken to have had the GPU to itself (gpu_s = wall time). `--timing-batch N` gives
+  every task batch N's rate, when another batch did not hold the fixed concurrency (our pool run:
+  N = 1, because the 11/6 batch hung; see infra/codescout.md).
 - published runs: latency = gpu_s = sum of `metrics.response_latencies` (their hardware, not ours).
 
 Run:  uv run python -m cvc.methods.codescout --locations <output.jsonl|rollouts.parquet> \\
@@ -152,8 +154,11 @@ def _event_span(row: dict) -> tuple[datetime, datetime] | None:
     return (min(stamps), max(stamps)) if stamps else None
 
 
-def _batch_gpu_seconds(rows: list[dict], out: Locations) -> None:
-    """Overwrite gpu_s of timestamped rows with their batch's wall time / tasks (spec §4.6)."""
+def _batch_gpu_seconds(rows: list[dict], out: Locations, timing_batch: int | None = None) -> None:
+    """Overwrite gpu_s of timestamped rows with their batch's wall time / tasks (spec §4.6).
+
+    With `timing_batch`, every timestamped row gets that batch's rate (batches ordered by start), for
+    runs where another batch did not hold the fixed concurrency (e.g. workers hung)."""
     timed = sorted((span, row["instance_id"]) for row in rows if (span := _event_span(row)))
     batches: list[tuple[datetime, datetime, list[str]]] = []
     for (start, end), iid in timed:
@@ -162,12 +167,13 @@ def _batch_gpu_seconds(rows: list[dict], out: Locations) -> None:
             batches[-1] = (first, max(last, end), ids + [iid])
         else:
             batches.append((start, end, [iid]))
-    for first, last, ids in batches:
+    rates = [(last - first).total_seconds() / len(ids) for first, last, ids in batches]
+    for rate, (_, _, ids) in zip(rates, batches):
         for iid in ids:
-            out[iid]["gpu_s"] = (last - first).total_seconds() / len(ids)
+            out[iid]["gpu_s"] = rate if timing_batch is None else rates[timing_batch]
 
 
-def load_locations(path: Path) -> Locations:
+def load_locations(path: Path, timing_batch: int | None = None) -> Locations:
     """Read CodeScout answers from the fork's output.jsonl or the published rollouts .parquet."""
     if path.suffix == ".parquet":
         import pyarrow.parquet as pq
@@ -175,7 +181,7 @@ def load_locations(path: Path) -> Locations:
         return {row["instance_id"]: _from_rollout(row) for row in pq.read_table(path).to_pylist()}
     rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
     out = {row["instance_id"]: _from_fork_output(row) for row in rows}
-    _batch_gpu_seconds(rows, out)
+    _batch_gpu_seconds(rows, out, timing_batch)
     return out
 
 
@@ -195,8 +201,9 @@ def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(add_help=False)
     ap.add_argument("--locations", type=Path, required=True)
     ap.add_argument("--strict-names", action="store_true", help="no class-less method lookup (decision 0009)")
+    ap.add_argument("--timing-batch", type=int, help="give every task this batch's gpu_s (0 = earliest)")
     args, rest = ap.parse_known_args(argv)
-    run_method(make_retrieve(load_locations(args.locations), args.strict_names), rest)
+    run_method(make_retrieve(load_locations(args.locations, args.timing_batch), args.strict_names), rest)
 
 
 if __name__ == "__main__":

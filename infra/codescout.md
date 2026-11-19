@@ -57,7 +57,7 @@ uv run python -m benchmarks.agentic_code_search.run_infer \
 - Second attempt (2026-11-08): `northamerica-northeast2-b` had no L4 (STOCKOUT; zone `-a` too, `-c` has no g2). The disk was snapshotted (`cvc-dev-l4-snap-20261107`) and a VM `cvc-cs-l4` created from it in **`us-west4-c`** (us-central1-a/b/c, us-east1-b/c/d, us-east4-a, us-west1-a/b, us-west4-a were all out). Remaining 261 tasks (the 3 hung django tasks first, as a check of the fix): 02:50–03:54Z, no errors.
 - Merged result: 313/313 tasks, 0 errors, 9 with an empty answer; mean 1.10 locations per task. Against the published 4B runs on the 311 shared tasks: identical file sets on 246, at least one shared file on 257 (sampling at temperature 0.7, so not identical).
 - Raw outputs (git-ignored): `runs/codescout/pool313_output.jsonl`, plus the two partial runs.
-- Timing in the ranked files (2026-11-13): `latency_s` = the task's `wall_time_seconds` (mean 38.7 s, 4 workers sharing the GPU) plus the conversion; `gpu_s` = batch wall time / tasks (spec §4.6): 24.75 s for the 52 tasks of the first attempt, 14.75 s for the 261 of the second, mean 16.4 s. Batches are found from the event timestamps. These are L4 numbers, not the A100 timings of decision 0004. Before this fix `latency_s` held only the conversion (~0.007 s) and `gpu_s` the per-task wall time.
+- Timing in the ranked files (2026-11-13): `latency_s` = the task's `wall_time_seconds` (mean 38.7 s, 4 workers sharing the GPU) plus the conversion; `gpu_s` = batch wall time / tasks (spec §4.6): 14.75 s for every task (2026-11-18, `--timing-batch 1`). That is the rate of the second attempt's batch (261 tasks; mean 2.74 tasks running at once, 70 s with none running). The first attempt's batch (52 tasks, 24.75 s each) is not used: its workers hung, so on average 1.22 tasks ran at once and for 315 s none ran, and spec §4.6 assumes a fixed concurrency. Batches are found from the event timestamps. These are provisional L4 numbers (4 workers on one GPU); the final timing is re-measured on the Stage 2 GPU (test H7 in `docs/plans/2026-11-18-stage2-hardware.md`). Before this fix `latency_s` held only the conversion (~0.007 s) and `gpu_s` the per-task wall time.
 - Paper check (file-level F1, the fork's `eval_infer.py` method, gold files from `OpenHands/SWE-bench_Verified-locagent`): **ours 68.65** vs published 69.24 on our 313 tasks; published 68.52 on all 500 = paper.
 - Converted to spans (`reports/stage1/codescout.ranked.jsonl`, committed for the T11 runner; decision 0009): 311 spans; 38 tasks get none (9 no answer, 24 name code that is not there, 5 ambiguous name). They score 0 in Stage 1 (decision 0010). `--strict-names` (`reports/stage1/codescout.strict.ranked.jsonl`): 269 spans, 69 tasks with none.
 
@@ -71,6 +71,7 @@ The first version used `cat $(find ...)`; with no output file yet, `cat` read st
 ## Convert (on a laptop)
 ```bash
 uv run python -m cvc.methods.codescout --locations <out>/.../output.jsonl \
-  --pool data/pool.jsonl --repos-dir <dir> --out runs/stage1/codescout.ranked.jsonl
+  --timing-batch 1 --pool data/pool.jsonl --repos-dir <dir> --out runs/stage1/codescout.ranked.jsonl
+# run outside a sandbox that blocks writing .gitmodules (task checkouts need it)
 # add --strict-names for the sensitivity check (decision 0009)
 ```
