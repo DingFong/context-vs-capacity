@@ -7,6 +7,8 @@
 - T10 timing done (`cf77343`, in #27): every task's gpu_s = 14.75 s, the clean 11/8 batch's rate (the 11/6 batch hung). All Stage 1 GPU timings are provisional (L4, 4 workers) until H7. `stage1_summary.csv` on `t11-runner` shows semantic gpu_s = 0 at 93 s latency: ask Siri whether it ran on CPU or did not record GPU time. Cause found: semantic.retrieve() never returned GPU seconds; fix in PR #35, waiting for Siri (GPU or CPU? index time in or out?).
 - Stage 2 hardware: run tests H1-H8 in `docs/plans/2026-11-18-stage2-hardware.md` (GCP has no 48 GB+ card; plan = vLLM on Insomnia + OpenHands on GCP via tunnel), then decision 0016 (card, measurement rules; CPU retrieval counts as 0 GPU-s with latency reported, no dollar conversion), then semantic/CodeScout re-timing (H7) and the 5-task pilot (G3).
 
+- Pre-plan check 2026-11-19 (before the team meeting on the Stage 2 plan): Stage 1 quality columns and the taxonomy are fine. Loose ends: #24/#23 (Byeolah), #35 and issue #17 (Siri: taxonomy done?), `reports/g1.md` only on `t6-harness-spike` (move to main? ask at the meeting), and `stage1_summary.csv` timing columns are stale (CodeScout row predates cf77343; semantic gpu_s 0), so do not quote them before W6.
+
 ## Done
 - T11 Stage 1 runner merged 06085d3 (PR #30, issue #11 closed) — uv run --group bm25 pytest --ignore=tests/methods/test_semantic.py on main → 85 passed, 5 skipped; stage1_summary.csv timing columns provisional until H7
 - Main merged into PR branches #30 664a454, #24 0c9fb7a, #23 1f29abc (list conflicts in AGENTS.md / PROGRESS.md, both sides kept) — uv run --group bm25 pytest --ignore=tests/methods/test_semantic.py → 85 / 116 / 116 passed; GitHub: all three MERGEABLE (2026-11-19)
