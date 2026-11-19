@@ -18,8 +18,11 @@ if [ ! -x "$CVC_SCRATCH/envs/vllm/bin/vllm" ]; then
   uv pip install --python "$CVC_SCRATCH/envs/vllm/bin/python" "vllm==$VLLM_VERSION"
 fi
 "$CVC_SCRATCH/envs/vllm/bin/python" -c "import vllm, torch; print('vllm', vllm.__version__, 'torch', torch.__version__)"
-"$CVC_SCRATCH/envs/vllm/bin/hf" download Qwen/Qwen3-4B-Instruct-2507 >/dev/null \
-  || "$CVC_SCRATCH/envs/vllm/bin/huggingface-cli" download Qwen/Qwen3-4B-Instruct-2507 >/dev/null
-du -sh "$HF_HOME/hub/models--Qwen--Qwen3-4B-Instruct-2507"
+# MODELS="Qwen/Qwen3-4B-Instruct-2507 Qwen/Qwen3-Coder-30B-A3B-Instruct-FP8" for test H4.
+for M in ${MODELS:-Qwen/Qwen3-4B-Instruct-2507}; do
+  "$CVC_SCRATCH/envs/vllm/bin/hf" download "$M" >/dev/null \
+    || "$CVC_SCRATCH/envs/vllm/bin/huggingface-cli" download "$M" >/dev/null
+  du -sh "$HF_HOME/hub/models--${M//\//--}"
+done
 echo "files in scratch env: $(find "$CVC_SCRATCH/envs/vllm" | wc -l)"
 echo "setup done"
