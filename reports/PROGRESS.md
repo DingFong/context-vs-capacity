@@ -8,6 +8,7 @@
 - Stage 2 hardware: run tests H1-H8 in `docs/plans/2026-11-18-stage2-hardware.md` (GCP has no 48 GB+ card; plan = vLLM on Insomnia + OpenHands on GCP via tunnel), then decision 0016 (card, measurement rules; CPU retrieval counts as 0 GPU-s with latency reported, no dollar conversion), then semantic/CodeScout re-timing (H7) and the 5-task pilot (G3).
 
 ## Done
+- Main merged into PR branches #30 664a454, #24 0c9fb7a, #23 1f29abc (list conflicts in AGENTS.md / PROGRESS.md, both sides kept) — uv run --group bm25 pytest --ignore=tests/methods/test_semantic.py → 85 / 116 / 116 passed; GitHub: all three MERGEABLE (2026-11-19)
 - Decision 0012 accepted + Stage 2 plan 2dde7c4 — uv run --group bm25 pytest --ignore=tests/methods/test_semantic.py → 76 passed, 4 skipped (docs only)
 
 One line per finished task: task id, commit SHA, test command, result.
