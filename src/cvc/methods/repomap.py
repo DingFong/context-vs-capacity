@@ -20,6 +20,8 @@ Return unbounded, 1-based inclusive spans in Aider order; skip invalid locations
 and exact duplicates. The shared packer handles overlaps and the 8192-token cap.
 No LLM/GPU is used. In-memory caching leaves the checkout unchanged; parsing and
 graph construction are included in retrieval latency, with no offline index.
+Output is deterministic: tags are deduplicated and sorted, and the CLI re-executes
+itself with PYTHONHASHSEED=0.
 """
 
 import ast
@@ -28,6 +30,7 @@ from itertools import groupby
 import os
 from pathlib import Path
 import re
+import sys
 
 from cvc.methods._cli import run_method
 from cvc.tasks import IssueInput
@@ -55,7 +58,7 @@ def _source_files(repo: Path) -> list[Path]:
     return sorted(files)
 
 
-def _rank_tags(repo: Path, files: list[Path], mentioned_fnames: set[str], mentioned_idents: set[str]):
+def _mapper(repo: Path):
     # Optional, conflicting Aider dependencies stay out of core imports.
     from aider.io import InputOutput
     from aider.repomap import RepoMap
@@ -64,11 +67,20 @@ def _rank_tags(repo: Path, files: list[Path], mentioned_fnames: set[str], mentio
         def load_tags_cache(self):
             self.TAGS_CACHE = {}
 
-    mapper = MemoryRepoMap(
+        def get_tags_raw(self, fname, rel_fname):
+            # Aider 0.86.2 appends the last capture of each tag kind twice, and tree-sitter's
+            # capture order varies between processes, so which reference was double-counted
+            # (and with it the PageRank weights) changed from run to run.
+            return sorted(set(super().get_tags_raw(fname, rel_fname)))
+
+    return MemoryRepoMap(
         map_tokens=8192, root=str(repo), main_model=None,
         io=InputOutput(yes=True, pretty=False, fancy_input=False, output=StringIO()),
     )
-    entries = mapper.get_ranked_tags(
+
+
+def _rank_tags(repo: Path, files: list[Path], mentioned_fnames: set[str], mentioned_idents: set[str]):
+    entries = _mapper(repo).get_ranked_tags(
         [], [str(p) for p in files], mentioned_fnames, mentioned_idents,
     )
     # Aider stores multiple definitions of the same symbol in a set. Stabilize
@@ -152,5 +164,14 @@ def retrieve(issue: IssueInput, repo: Path) -> list[dict]:
     return spans
 
 
-if __name__ == "__main__":
+def main() -> None:
+    # Aider walks sets of identifiers while building its graph, so the order of near-tied
+    # definitions depends on str hashing; one fixed seed makes every run rank identically.
+    if os.environ.get("PYTHONHASHSEED") != "0":
+        argv = [sys.executable, "-m", "cvc.methods.repomap", *sys.argv[1:]]
+        os.execve(sys.executable, argv, {**os.environ, "PYTHONHASHSEED": "0"})
     run_method(retrieve)
+
+
+if __name__ == "__main__":
+    main()
