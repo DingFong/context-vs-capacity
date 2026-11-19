@@ -1,6 +1,6 @@
 # Stage 2 hardware: current thinking and a test plan for the team
 
-- Status: draft test plan (2026-11-18, Ting-Feng with Claude). Not a decision: when the tests are done, decision 0015 (not yet written) records the setup and supersedes or confirms decision 0014.
+- Status: draft test plan (2026-11-18, Ting-Feng with Claude). Not a decision: when the tests are done, decision 0016 (not yet written) records the setup and supersedes or confirms decision 0014.
 - Related: decisions 0004, 0006, 0012–0014; spec §4.6 (cost) and §4.7 (compute); scripts in `infra/insomnia/split-test/`; G1 procedure in `infra/RUNBOOK.md` on branch `t6-harness-spike`.
 
 ## How to take part
@@ -38,9 +38,9 @@ vLLM :8000  <-- ssh -R (opened here) -->  127.0.0.1:8001 --socat--> 172.17.0.1:8
 - **Card choice:** an H100 lets both models run in BF16 (the best setup). An L40S has native FP8 for the 30B. An A6000 has no FP8 hardware, so the 30B runs slower there, which biases the cost comparison against it. We use the best card that we can schedule reliably.
 - **Risks:** queue wait and preemption on `burst`, tunnel drops, and Insomnia's December maintenance (date unknown; Stage 2 is planned to run until Dec 6).
 
-**Fallbacks:** (B) GCP G4 if stock appears: `-48` gives the best setup, `-24` matches decision 0014. (C) A different card for each model, with cost compared in dollars at stated prices. This is the weakest option.
+**Fallbacks:** (B) GCP G4 if stock appears: `-48` gives the best setup, `-24` matches decision 0014. (C) A different card for each model, with cost compared in dollars at stated prices. This is the weakest option. (D) If H1 or H3 fails and H8 finds no G4 by Sun Nov 22: decision 0015 (proposed) applies, and Stage 2 runs the 4B only on GCP L4, with no 30B run.
 
-## Measurement rules (for any setup; decision 0015 will fix them)
+## Measurement rules (for any setup; decision 0016 will fix them)
 - **Solver GPU time** = the sum of vLLM's server-side processing time over a task's requests. The OpenHands tool time on the VM is not GPU time. End-to-end wall time and billed VM time are reported separately. This replaces spec §4.6's "batch GPU wall time ÷ tasks".
 - **Peak memory** = weights + the largest KV-cache use during the run (vLLM `/metrics`) + overhead. Not `nvidia-smi`, because vLLM reserves memory up front.
 - **Infrastructure failures** (preemption, tunnel drop, VM restart): rerun the task in full and count the reruns. They never count as unresolved.
@@ -48,7 +48,7 @@ vLLM :8000  <-- ssh -R (opened here) -->  127.0.0.1:8001 --socat--> 172.17.0.1:8
 - **CPU-only retrieval** (BM25, RepoMap) counts as 0 GPU-seconds; its `latency_s` (about 7 s per task) is reported next to it. We do not convert CPU time to dollars: it is small next to the solver's GPU time (G1: 112 s of agent time on an L4).
 
 ## Tests
-Target: H1–H3 by Fri Nov 20, H4–H7 by Sun Nov 22, then decision 0015 and the 5-task budget pilot (gate G3).
+Target: H1–H3 by Fri Nov 20, H4–H7 by Sun Nov 22, then decision 0016 and the 5-task budget pilot (gate G3).
 
 | # | Test | Where | Needs | Pass means |
 |---|---|---|---|---|
@@ -61,7 +61,7 @@ Target: H1–H3 by Fri Nov 20, H4–H7 by Sun Nov 22, then decision 0015 and the
 | H7 | Retrieval re-timing on the chosen card | Insomnia | H4 | Both run on that card without Docker |
 | H8 | G4 retry in us-central1 (deleted at once) | GCP (gcloud) | — | A G4 machine is created |
 
-If H1 fails both ways, H3 and H6 cannot work: stop and fall back to B or C. H2 and H4 are still useful then, because they measure the cards.
+If H1 fails both ways, H3 and H6 cannot work: stop and fall back to B, or to D if no G4 appears by Nov 22 (decision 0015: 4B only on L4; H4, H6 and H7 on Insomnia are then not needed).
 
 ### H1. Compute-node network
 On a login node: `bash infra/insomnia/split-test/probe.sh 2>&1 | tee probe.out`, then post `probe.out`. It only lists nodes, holds one GPU for a few seconds, and tries huggingface.co and github.com. On the "outbound SSH" line, `Permission denied (publickey)` is the good result.
