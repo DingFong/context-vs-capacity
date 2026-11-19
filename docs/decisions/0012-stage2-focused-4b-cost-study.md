@@ -1,7 +1,7 @@
 # 0012: Stage 2 is a focused cost study on the 4B solver; the 30B is one FP8 reference point
 
-- Status: proposed
-- Date: 2026-11-14 · Decided by: the team, in the midpoint report draft (`paper/SLLM___Midpoint_Check_Draft_1_0.pdf`, §IV-C, Tables IV and V), after the instructor check-in; Ting-Feng to confirm
+- Status: accepted
+- Date: 2026-11-14, accepted 2026-11-19 · Decided by: the team, in the midpoint report draft (`paper/SLLM___Midpoint_Check_Draft_1_0.pdf`, §IV-C, Tables IV and V), after the instructor check-in; confirmed by Ting-Feng on 2026-11-19 with the metrics and E1 sections added
 - Affects: spec §4.3 run counts (2 solvers × 5 conditions, 600 runs), §4.5 metrics, §4.6 cost, §4.7 compute; hardware test H5 (what the run logging captures); decisions 0001 (30B in BF16) and 0003 (BM25 Stage 1 only); amended by 0013 (30B best bundle) and 0014 (no BF16 run, 64K context); plan "After the midpoint"
 
 ## Context

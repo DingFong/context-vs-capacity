@@ -2,7 +2,7 @@
 
 Codex reads this file directly; Claude Code reads it through `CLAUDE.md`. Humans: start with `README.md`.
 
-- **Spec (binding):** `docs/specs/2026-10-17-context-vs-capacity-design.md`. **Plan:** `docs/plans/2026-10-18-midpoint-plan.md`. **Data:** `docs/data.md`.
+- **Spec (binding):** `docs/specs/2026-10-17-context-vs-capacity-design.md`. **Plans:** `docs/plans/2026-10-18-midpoint-plan.md` (to the midpoint), `docs/plans/2026-11-19-stage2-plan.md` (Stage 2). **Data:** `docs/data.md`.
 - **Decisions:** every choice that changes the spec, plan, models, data, compute, or schedule gets a numbered file in `docs/decisions/` copied from `0000-template.md`, plus a line here. Never rewrite an accepted record; supersede it. Index:
   - 0001 Solver pair: Qwen3-4B-Instruct-2507 + Qwen3-Coder-30B-A3B (BF16)
   - 0002 Pool: ContextBench `default`, source == Verified (313, rev c2855792); gold = line ranges
@@ -13,7 +13,7 @@ Codex reads this file directly; Claude Code reads it through `CLAUDE.md`. Humans
   - 0009 CodeScout names: globals count; a missing/wrong class resolves to the one definition of that name in the file (`--strict-names` for the sensitivity check)
   - 0010 CodeScout's empty tasks score 0 in the Stage 1 mean over all 313; answered-only mean reported alongside
   - 0011 Midpoint = taxonomy + Stage 1 for the four bundle methods + G1; G2, G3, E1, `tool` row and T13 move after the midpoint
-  - 0012 (proposed) Stage 2 = 4B-only cost study (tool, semantic, CodeScout, oracle, BM25 if time; no RepoMap) + one 30B FP8 `tool` reference; metrics split into must-have (P0) and nice-to-have (P1); E1 keeps 4B `oracle-loc` (50 runs)
+  - 0012 Stage 2 = 4B-only cost study (tool, semantic, CodeScout, oracle, BM25 if time; no RepoMap) + one 30B FP8 `tool` reference; metrics split into must-have (P0) and nice-to-have (P1); E1 keeps 4B `oracle-loc` (50 runs)
   - 0013 The 30B also runs with the best 4B bundle (rule fixed before the 4B grid), same tasks as 30B `tool`, only if the budget pilot allows
   - 0014 Stage 2 fits one 48 GB GPU (L40S preferred): 4B BF16 + 30B FP8, 64K context, no 30B BF16 run (FP8 checked against CodeScout's published 45.2%)
   - 0015 (proposed) If H1/H3 fail and no GCP G4 by 2026-11-22: Stage 2 = 4B only on GCP L4; 30B only as the published 45.2%

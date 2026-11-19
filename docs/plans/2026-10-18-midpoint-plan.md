@@ -26,7 +26,7 @@ Agent runs use the OpenHands benchmarks fork that CodeScout used: `swebench-infe
 
 **Spec:** `docs/specs/2026-10-17-context-vs-capacity-design.md`
 
-**After the midpoint:** a second plan will be written once G2 and G3 have settled N, the concurrency and the platform.
+**After the midpoint:** replaced by `docs/plans/2026-11-19-stage2-plan.md` (2026-11-19).
 
 ## Global Constraints
 
