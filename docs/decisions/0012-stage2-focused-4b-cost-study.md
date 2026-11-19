@@ -14,7 +14,8 @@ The spec's Stage 2 is 2 solvers × 5 conditions × 50 tasks plus 100 `oracle-loc
 - **Serving:** identical for every condition and both solvers: 65,536-token context, BF16 KV cache, vLLM prefix caching on (the vLLM default), seed 0, concurrency 1. Every run logs its full serving configuration.
 - **Metrics:** see "Metrics" below. The headline is still cost per resolved task = Σ(retrieval cost + solver cost) over the 50 tasks ÷ resolved tasks, in GPU-seconds, but it is reported next to a memory-aware cost and next to quality measures that every task has.
 - **30B reference:** Qwen3-Coder-30B-A3B-Instruct in the official FP8 checkpoint, `tool` condition, run after the 4B grid. Decision 0014 replaced the BF16 accuracy check: our 30B FP8 `tool` resolve rate, with its 95% CI, is compared with the BF16 45.2% that CodeScout reports. Decision 0013 adds one more 30B condition, the best 4B bundle, on the same tasks, if the budget pilot allows. If the budget is short: 10–15 tasks, or CodeScout's published numbers, clearly labeled.
-- **Order:** a 5-task budget pilot (`tool`, `oracle`) first, to project the cost of the grid and to check that every P0 metric below is logged.
+- **E1 reproduction, 4B only (Ting-Feng, 2026-11-19):** the 4B also runs `oracle-loc` on the same 50 tasks: the gold files, modules and functions, parsed from the gold patch, added to the prompt in CodeScout's format (spec §4.3). Together with the 4B `tool` runs, which E1 and Stage 2 share, this is checked against the 4B rows of CodeScout Table 6. No 30B `oracle-loc`. The `oracle-loc` prompt builder does not exist yet (T16; `infra/RUNBOOK.md` on `t16-tool-pilot` assigns it to a teammate). Its prompt must equal the `tool` prompt except for the added locations.
+- **Order:** a 5-task budget pilot (`tool`, `oracle`) first, to project the cost of the grid and to check that every P0 metric below is logged. Then the 4B: `tool` first (its resolve rate against the published 13.4% is the first harness check), then `oracle-loc` and the bundle conditions, then the 30B.
 
 ## Metrics (added 2026-11-19, Ting-Feng with Claude)
 Two reasons to go beyond GPU-seconds and resolve rate:
@@ -49,11 +50,13 @@ Statistics: every comparison is paired on the same tasks. **Primary comparisons,
 - The spec's full matrix (2 × 5 × 50 + 100 runs): does not fit the credit without an A100, and most of its runs serve RQ2 (gap closed), which this study no longer centres on.
 - 4B only, no 30B: loses the capacity comparison that motivates the project.
 - 30B in BF16 (decision 0001): needs ~60 GB of weights, so an A100 80GB; FP8 (~30 GB) fits smaller GPUs.
+- E1 with no extra runs (only the 4B `tool` rate against the published 13.4%): saves 50 runs, but 50 tasks give a 95% interval of about ±10 points, so it catches only large harness errors and cannot reproduce Table 6's gain from gold locations.
 
 ## Accepted cost
 - RQ2 (`gap_closed`) is no longer measured as designed; any capacity comparison rests on one 30B point, possibly from published numbers.
 - The 30B is a quantized deployment, not the exact model of decision 0001.
 - With 50 tasks and a 13–20% resolve rate, each condition resolves only about 7–10 tasks, so small differences are inconclusive.
+- E1's `oracle-loc` adds 50 4B runs (4B total: 250–300 with BM25) and needs the `oracle-loc` prompt builder before it can run. The 30B rows of Table 6 are not reproduced.
 
 ## Revisit if
 An A100 80GB becomes available with enough credit for both solvers, or the 5-task pilot shows the 4B grid itself does not fit the budget.
