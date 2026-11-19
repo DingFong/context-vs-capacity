@@ -2,37 +2,38 @@
 
 - Status: proposed
 - Date: 2026-11-14 · Decided by: the team, in the midpoint report draft (`paper/SLLM___Midpoint_Check_Draft_1_0.pdf`, §IV-C, Tables IV and V), after the instructor check-in; Ting-Feng to confirm
-- Affects: spec §4.3 run counts (2 solvers × 5 conditions, 600 runs), §4.5 metrics, §4.6 cost, §4.7 compute; hardware test H5 (what the run logging captures); decisions 0001 (30B in BF16) and 0003 (BM25 Stage 1 only); plan "After the midpoint"
+- Affects: spec §4.3 run counts (2 solvers × 5 conditions, 600 runs), §4.5 metrics, §4.6 cost, §4.7 compute; hardware test H5 (what the run logging captures); decisions 0001 (30B in BF16) and 0003 (BM25 Stage 1 only); amended by 0013 (30B best bundle) and 0014 (no BF16 run, 64K context); plan "After the midpoint"
 
 ## Context
 The spec's Stage 2 is 2 solvers × 5 conditions × 50 tasks plus 100 `oracle-loc` runs (600 agent runs). There is still no A100 80GB (decision 0004), the cloud credit is about $400 across four accounts, and the midpoint check-in with the instructor pointed toward a smaller study that answers the main cost question.
 
 ## Decision
 - **Solver:** Qwen3-4B-Instruct-2507 only, as an agentic OpenHands solver (up to 100 steps). The bundle is prepended to the issue; the solver may still inspect other code.
-- **Conditions on the same 50 tasks:** `tool` (control), semantic, CodeScout, `oracle` (gold context, upper bound), and BM25 if time allows. RepoMap does not enter Stage 2.
+- **Conditions on the same 50 tasks** (`data/subset50.jsonl`): `tool` (control), semantic, CodeScout, `oracle` (gold context, upper bound), and BM25 if time allows. RepoMap does not enter Stage 2.
 - **Bundles** are reused from Stage 1, so only one model is on the GPU at a time.
+- **Serving:** identical for every condition and both solvers: 65,536-token context, BF16 KV cache, vLLM prefix caching on (the vLLM default), seed 0, concurrency 1. Every run logs its full serving configuration.
 - **Metrics:** see "Metrics" below. The headline is still cost per resolved task = Σ(retrieval cost + solver cost) over the 50 tasks ÷ resolved tasks, in GPU-seconds, but it is reported next to a memory-aware cost and next to quality measures that every task has.
-- **30B reference:** Qwen3-Coder-30B-A3B-Instruct in the official FP8 checkpoint, `tool` condition only, run after the 4B grid. Its accuracy is checked against BF16 on a few tasks. If the budget is short: 10–15 tasks, or CodeScout's published numbers, clearly labeled.
-- **Order:** a 5-task budget pilot (`tool`, `oracle`) first, to project the cost of the grid.
+- **30B reference:** Qwen3-Coder-30B-A3B-Instruct in the official FP8 checkpoint, `tool` condition, run after the 4B grid. Decision 0014 replaced the BF16 accuracy check: our 30B FP8 `tool` resolve rate, with its 95% CI, is compared with the BF16 45.2% that CodeScout reports. Decision 0013 adds one more 30B condition, the best 4B bundle, on the same tasks, if the budget pilot allows. If the budget is short: 10–15 tasks, or CodeScout's published numbers, clearly labeled.
+- **Order:** a 5-task budget pilot (`tool`, `oracle`) first, to project the cost of the grid and to check that every P0 metric below is logged.
 
 ## Metrics (added 2026-11-19, Ting-Feng with Claude)
 Two reasons to go beyond GPU-seconds and resolve rate:
-- The 30B is a mixture-of-experts model with about 3.3B active parameters per token, close to the 4B's 4B. GPU-seconds per token may therefore be similar for the two solvers. Their real difference is memory: the 30B needs a 48 GB card, while the 4B fits a 24 GB card.
+- The 30B is a mixture-of-experts model with about 3.3B active parameters per token, close to the 4B's 4B; in FP8 it also reads fewer bytes per token. GPU-seconds per token may therefore be similar for the two solvers, or lower for the 30B. Their real difference is memory: the 30B needs a 48 GB card, while the 4B fits a 24 GB card.
 - Each condition resolves only about 7–10 of 50 tasks, so resolve rate alone cannot separate conditions. Measures that every task has, resolved or not, give paired comparisons more power.
 
-**Must have (P0).** Without these, the study cannot answer its question. Items 1–4 come from logs that every run must save, and item 4 must be built into the run logging (hardware test H5) before the 5-task pilot, because vLLM's live metrics cannot be recovered afterwards. Items 5–7 are computed after the runs from saved outputs.
+**Must have (P0).** Without these, the study cannot answer its question. Items 1–4 come from logs that every run must save, and item 2 must be built into the run logging (hardware test H5) before the 5-task pilot, because vLLM's server-side timings cannot be recovered afterwards. Items 5–7 are computed after the runs from saved outputs.
 
 | # | Metric | Definition | Source |
 |---|---|---|---|
 | 1 | Resolve rate | Official SWE-bench harness | per-instance `report.json` |
-| 2 | Cost per task and per resolved task, GPU-seconds | Retrieval GPU-seconds + solver GPU-seconds (the hardware plan's rule: sum of vLLM server-side time over the task's requests) | Stage 1 outputs, vLLM metrics |
-| 3 | Tokens, steps, wall time | Input tokens (bundle tokens shown separately), output tokens, agent steps, end-to-end wall time | OpenHands output, Stage 1 bundle |
-| 4 | Memory footprint and memory-time | Runs use concurrency 1 (one agent per GPU at a time, Ting-Feng 2026-11-19); higher concurrency only if time allows (P1 item 2). Footprint = model weights + the task's peak KV cache + fixed overhead, in GB. Memory-time = footprint × solver GPU-seconds, in GB·s, per task and per resolved task | vLLM `/metrics`, serving config |
-| 5 | Patch location | Does the model's patch edit the gold patch's files, and its functions? File hit and function hit, 0 or 1 per task | Model patch vs gold patch locations (the gold files used in the T10 file-F1 check) |
-| 6 | Partial test pass | Fraction of FAIL_TO_PASS tests that pass; number of PASS_TO_PASS tests broken | per-instance `report.json` |
-| 7 | Automatic failure type | One per unresolved task: no patch; patch does not apply; step or context limit; wrong file (item 5 = 0); right file, wrong fix | items 5–6, OpenHands output |
+| 2 | Cost per task and per resolved task, GPU-seconds | Retrieval GPU-seconds + solver GPU-seconds (the hardware plan's rule: sum of vLLM server-side time over the task's requests). Retrieval counts only the per-task (online) cost; one-off index building is reported separately. CPU retrieval (BM25) counts 0 GPU-seconds with its latency shown. `oracle` counts 0 and is labeled as not achievable in practice | Stage 1 outputs, vLLM metrics |
+| 3 | Tokens, steps, wall time | Input tokens (bundle tokens shown separately), output tokens, agent steps, end-to-end wall time (queue wait and infrastructure reruns excluded and counted separately) | OpenHands output, Stage 1 bundle |
+| 4 | Memory footprint and memory-time | Runs use concurrency 1 (one agent per GPU at a time, Ting-Feng 2026-11-19); higher concurrency only if time allows (P1 item 2). Footprint = model weights + the task's peak KV cache + fixed overhead, in GB. Peak KV = the longest request of the task (prompt + output tokens) × KV bytes per token (144 KiB for the 4B, 96 KiB for the 30B, decision 0014); vLLM's KV-usage gauge is only a cross-check, because polling can miss the peak. Memory-time is reported two ways, per task and per resolved task: footprint × solver GPU-seconds (GB·s, primary: what a shared, busy server pays) and footprint × wall time (what a concurrency-1 run actually holds, including the time the agent's tools run) | token counts, model config, serving config |
+| 5 | Patch location | File-level and function-level F1 between the locations the model's patch edits and the gold patch's locations, with CodeScout's evaluation method (as in the T10 file-F1 check), so the numbers are comparable with CodeScout's published F1. No patch scores 0 | Model patch vs gold locations (`OpenHands/SWE-bench_Verified-locagent`) |
+| 6 | Partial test pass | Fraction of FAIL_TO_PASS tests that pass; number of PASS_TO_PASS tests broken. No patch, or a patch that does not apply, scores 0 passed | per-instance `report.json` |
+| 7 | Automatic failure type | One per unresolved task: no patch; patch does not apply; step or context limit; wrong file (file F1 = 0); right file, wrong fix | items 5–6, OpenHands output |
 
-Statistics: every comparison is paired on the same tasks. Resolve rate uses McNemar's test. Continuous measures (items 2–4, 6) use paired bootstrap 95% intervals. Item 5 uses McNemar's test.
+Statistics: every comparison is paired on the same tasks. **Primary comparisons, fixed before the runs:** each bundle condition against `tool` on the 4B, for resolve rate (McNemar's test) and for cost per resolved task in GPU-seconds and in memory-time (paired bootstrap 95% intervals), with a Holm correction across these comparisons. Everything else (items 3, 5–7 and all P1 items) is reported descriptively with paired bootstrap 95% intervals and is not used to claim significance.
 
 **Nice to have (P1), in this order.** None of them may delay the 4B grid. Items 1, 3 and 4 need only the saved outputs, so they can be added after the runs; item 2 needs its own runs.
 
