@@ -20,3 +20,26 @@ def test_paraphrased_issue_hits_top3(make_issue, tiny_repo):
 
 def test_output_matches_contract(make_issue, tiny_repo, to_line):
     validate_ranked_line(to_line(retrieve(make_issue("clamp ignores the upper bound"), tiny_repo)))
+
+
+class _FakeModel:
+    """Stands in for SentenceTransformer: one fixed vector per text, no download."""
+
+    def __init__(self, device):
+        self.device = device
+
+    def encode(self, texts, normalize_embeddings=True):
+        import numpy as np
+        return np.ones((len(texts), 4)) / 2
+
+
+@pytest.mark.parametrize("device,on_gpu", [("cuda:0", True), ("cpu", False), ("mps", False)])
+def test_reports_gpu_seconds_only_on_cuda(monkeypatch, make_issue, tiny_repo, device, on_gpu):
+    import cvc.methods.semantic as semantic
+    monkeypatch.setattr(semantic, "_get_model", lambda: _FakeModel(device))
+    monkeypatch.setattr(semantic, "_index_cache", {})
+    result = retrieve(make_issue("clamp ignores the upper bound"), tiny_repo)
+    assert isinstance(result, tuple) == on_gpu
+    if on_gpu:
+        spans, gpu_s = result
+        assert spans and gpu_s > 0
