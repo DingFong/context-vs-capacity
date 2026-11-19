@@ -4,10 +4,10 @@
 - Related: decisions 0004, 0006, 0012–0014; spec §4.6 (cost) and §4.7 (compute); scripts in `infra/insomnia/split-test/`; G1 procedure in `infra/RUNBOOK.md` on branch `t6-harness-spike`.
 
 ## How to take part
-1. **Get the files.** The plan and scripts are on branch `docs-0011-midpoint-scope`. On Insomnia, in your checkout of `context-vs-capacity` (department scratch, as for T11): `git fetch origin && git switch docs-0011-midpoint-scope`. Run every command below from the repo root.
-2. **Do the tests with your name** (table below). Owners are proposals; swap among yourselves if needed.
+1. **Get the files.** The plan and scripts are on `main`. On Insomnia, in your checkout of `context-vs-capacity` (department scratch, as for T11): `git switch main && git pull`. Run every command below from the repo root.
+2. **Pick a test** from the table and say so in the issue, so two people do not run the same one. Tests on Insomnia need the Columbia VPN. The "Where" column says which machine each test needs.
 3. **Report** in the GitHub issue "Stage 2 hardware tests": one comment per test, starting with its number and pass/fail (e.g. "H1: pass"), with the outputs the test asks for. A failure is a useful result: post the error. Ting-Feng copies the results into the table at the end.
-4. **Spending:** only H3 uses credit (about $1–2, approved by Ting-Feng). Stop the VM when you finish.
+4. **Spending:** only H3 uses credit (about $1–2): ask Ting-Feng before you start it. Stop the VM when you finish.
 
 ## Why we need a test
 Stage 2 needs four things from hardware:
@@ -50,23 +50,23 @@ vLLM :8000  <-- ssh -R (opened here) -->  127.0.0.1:8001 --socat--> 172.17.0.1:8
 ## Tests
 Target: H1–H3 by Fri Nov 20, H4–H7 by Sun Nov 22, then decision 0015 and the 5-task budget pilot (gate G3).
 
-| # | Test | Proposed owner | Needs | Pass means |
+| # | Test | Where | Needs | Pass means |
 |---|---|---|---|---|
-| H1 | Compute-node network and GPU list | Siri | — | A compute node can SSH out, or can reach the login node on port 22 |
-| H2 | 4B served by vLLM on Insomnia | Victor | — (can start now) | `/v1/models` answers; metric names recorded |
-| H3 | G1 task end to end through the tunnel | Victor (Insomnia) + Byeolah (VM) | H1, H2 | Official SWE-bench report for the task, zero infrastructure errors |
-| H4 | 30B on the candidate cards | Victor | H2 | Loads at 65,536 tokens, tool calls parse, tokens/s recorded |
-| H5 | Per-task metric capture | Ting-Feng | H2 names, H3 run | GPU time, peak KV and wall time logged for the H3 task |
-| H6 | Queue wait; tunnel-drop detection | Victor (+ Byeolah) | H3 for the drop part | Wait per card type recorded; a dropped run is flagged |
-| H7 | Retrieval re-timing on the chosen card | Siri (semantic), Ting-Feng (CodeScout) | H4 | Both run on that card without Docker |
-| H8 | G4 retry in us-central1 (deleted at once) | Ting-Feng | — | A G4 machine is created |
+| H1 | Compute-node network and GPU list | Insomnia | — | A compute node can SSH out, or can reach the login node on port 22 |
+| H2 | 4B served by vLLM on Insomnia | Insomnia | — (can start now) | `/v1/models` answers; metric names recorded |
+| H3 | G1 task end to end through the tunnel | Insomnia + GCP VM (one or two people) | H1, H2 | Official SWE-bench report for the task, zero infrastructure errors |
+| H4 | 30B on the candidate cards | Insomnia | H2 | Loads at 65,536 tokens, tool calls parse, tokens/s recorded |
+| H5 | Per-task metric capture | laptop (code) | H2 names, H3 run | GPU time, peak KV and wall time logged for the H3 task |
+| H6 | Queue wait; tunnel-drop detection | Insomnia (+ GCP VM) | H3 for the drop part | Wait per card type recorded; a dropped run is flagged |
+| H7 | Retrieval re-timing on the chosen card | Insomnia | H4 | Both run on that card without Docker |
+| H8 | G4 retry in us-central1 (deleted at once) | GCP (gcloud) | — | A G4 machine is created |
 
 If H1 fails both ways, H3 and H6 cannot work: stop and fall back to B or C. H2 and H4 are still useful then, because they measure the cards.
 
-### H1. Compute-node network (Siri)
+### H1. Compute-node network
 On a login node: `bash infra/insomnia/split-test/probe.sh 2>&1 | tee probe.out`, then post `probe.out`. It only lists nodes, holds one GPU for a few seconds, and tries huggingface.co and github.com. On the "outbound SSH" line, `Permission denied (publickey)` is the good result.
 
-### H2. 4B on Insomnia (Victor)
+### H2. 4B on Insomnia
 ```
 bash infra/insomnia/split-test/vllm_setup.sh            # login node: installs vLLM 0.10.2, downloads the 4B
 sbatch infra/insomnia/split-test/vllm_serve.sbatch       # prints the job id J
@@ -79,11 +79,11 @@ scancel J                                                # when done, so the GPU
 ```
 Post: the GPU line and the "Model loading took" line from `vllm-J.out`, the two `curl` outputs, and "files in scratch env" from setup. If the login node cannot reach `$N:8000`, say so: then the tunnel in H3 must start on the compute node.
 
-### H3. G1 through the tunnel (Victor + Byeolah, about $1–2)
-Agree on a time slot first: Victor's vLLM job and Byeolah's VM must run at the same time. Run long-lived commands (vLLM aside) inside `tmux`, so they survive a closed terminal.
-1. **VM up (Byeolah):** `gcloud compute instances start cvc-dev-l4 --zone=northamerica-northeast2-b --project=cvc-siri-2026`. Send Victor the external IP (it changes on every start): `gcloud compute instances describe cvc-dev-l4 --zone=northamerica-northeast2-b --project=cvc-siri-2026 --format='value(networkInterfaces[0].accessConfigs[0].natIP)'`. Check that nothing listens on 172.17.0.1:8000 yet: `ss -ltn | grep 8000`.
-2. **Tunnel key (Victor, once):** on Insomnia, `ssh-keygen -t ed25519 -f ~/.ssh/cvc_gcp -N ""`; send the line in `~/.ssh/cvc_gcp.pub` to Byeolah.
-3. **Tunnel user and relay (Byeolah, on the VM):** a user that can only forward one port, and a relay from the Docker bridge to it:
+### H3. G1 through the tunnel (about $1–2)
+Two roles, which one person can do alone: **Insomnia side** (vLLM job and tunnel) and **VM side** (GCP VM and the G1 run). If two people split them, agree on a time slot first: the vLLM job and the VM must run at the same time. Run long-lived commands (vLLM aside) inside `tmux`, so they survive a closed terminal.
+1. **VM up (VM side):** `gcloud compute instances start cvc-dev-l4 --zone=northamerica-northeast2-b --project=cvc-siri-2026`. Give the Insomnia side the external IP (it changes on every start): `gcloud compute instances describe cvc-dev-l4 --zone=northamerica-northeast2-b --project=cvc-siri-2026 --format='value(networkInterfaces[0].accessConfigs[0].natIP)'`. Check that nothing listens on 172.17.0.1:8000 yet: `ss -ltn | grep 8000`.
+2. **Tunnel key (Insomnia side, once):** on Insomnia, `ssh-keygen -t ed25519 -f ~/.ssh/cvc_gcp -N ""`; give the line in `~/.ssh/cvc_gcp.pub` to the VM side.
+3. **Tunnel user and relay (VM side):** a user that can only forward one port, and a relay from the Docker bridge to it:
    ```
    sudo useradd -m -s /usr/sbin/nologin cvctunnel
    sudo -u cvctunnel mkdir -m 700 /home/cvctunnel/.ssh
@@ -91,14 +91,14 @@ Agree on a time slot first: Victor's vLLM job and Byeolah's VM must run at the s
    sudo apt-get install -y socat
    tmux new -d -s relay 'socat TCP-LISTEN:8000,bind=172.17.0.1,fork,reuseaddr TCP:127.0.0.1:8001'
    ```
-4. **Open the tunnel (Victor):** start H2's server (job J on node N). Then, inside `tmux` on the login node:
+4. **Open the tunnel (Insomnia side):** start H2's server (job J on node N). Then, inside `tmux` on the login node:
    - if H1 showed the compute node can SSH out: `srun --jobid=J --overlap --pty ssh -i ~/.ssh/cvc_gcp -N -o ServerAliveInterval=30 -R 127.0.0.1:8001:localhost:8000 cvctunnel@<VM IP>`
    - otherwise, from the login node itself: `ssh -i ~/.ssh/cvc_gcp -N -o ServerAliveInterval=30 -R 127.0.0.1:8001:N:8000 cvctunnel@<VM IP>`
-5. **Check (Byeolah):** `curl --max-time 10 http://172.17.0.1:8000/v1/models` lists the 4B.
-6. **Run (Byeolah):** in `infra/RUNBOOK.md` on `t6-harness-spike`, repeat the as-run sections "Step 3 inference (2026-11-05)" and "Step 4 official evaluation (2026-11-05)", with the same config `runs/g1/qwen3-4b-docker.json` (it already points at 172.17.0.1:8000). Change only the names so nothing is overwritten: output directory `runs/g1/split-infer`, converted file `runs/g1/split.swebench.jsonl`, run ids `g1-split-gold` and `g1-split-model`. The gold check (`--predictions_path gold`) can be skipped; it does not use the tunnel. Post the official report, the `cvc.g1 inference`, `predictions` and `report` check results, and the inference wall time.
-7. **Stop (Byeolah):** `gcloud compute instances stop cvc-dev-l4 --zone=northamerica-northeast2-b --project=cvc-siri-2026`. Victor: `scancel J`.
+5. **Check (VM side):** `curl --max-time 10 http://172.17.0.1:8000/v1/models` lists the 4B.
+6. **Run (VM side):** in `infra/RUNBOOK.md` on `t6-harness-spike`, repeat the as-run sections "Step 3 inference (2026-11-05)" and "Step 4 official evaluation (2026-11-05)", with the same config `runs/g1/qwen3-4b-docker.json` (it already points at 172.17.0.1:8000). Change only the names so nothing is overwritten: output directory `runs/g1/split-infer`, converted file `runs/g1/split.swebench.jsonl`, run ids `g1-split-gold` and `g1-split-model`. The gold check (`--predictions_path gold`) can be skipped; it does not use the tunnel. Post the official report, the `cvc.g1 inference`, `predictions` and `report` check results, and the inference wall time.
+7. **Stop (VM side):** `gcloud compute instances stop cvc-dev-l4 --zone=northamerica-northeast2-b --project=cvc-siri-2026`. Insomnia side: `scancel J`.
 
-### H4. 30B on the candidate cards (Victor)
+### H4. 30B on the candidate cards
 `MODELS="Qwen/Qwen3-Coder-30B-A3B-Instruct-FP8" bash infra/insomnia/split-test/vllm_setup.sh` (29 GiB into scratch). Then, for each card you can get (`l40s`, `h100`, `A6000`):
 ```
 sbatch --gres=gpu:l40s:1 --export=ALL,MODEL=Qwen/Qwen3-Coder-30B-A3B-Instruct-FP8,TOOL_PARSER=qwen3_coder infra/insomnia/split-test/vllm_serve.sbatch
@@ -109,11 +109,11 @@ time curl -s http://N:8000/v1/completions -H 'Content-Type: application/json' \
 Do the same timing with the 4B on the same card. Post per card: loads or not (with the error if not), the log lines with "KV cache" and "Maximum concurrency", and both timings. If `qwen3_coder` is not a known parser in this vLLM version, post the error. On an H100, also try the BF16 checkpoint `Qwen/Qwen3-Coder-30B-A3B-Instruct` (57 GiB download; add `--mem=96G`).
 
 ### H5–H8
-- **H5 (Ting-Feng):** from the metric names found in H2, write the logging that turns vLLM's per-request timings and KV usage into per-task numbers. Check it on the H3 task.
-- **H6, queue wait (Victor):** over two days, submit `vllm_serve.sbatch` for each card type a few times, `scancel` each job once it starts, and post `sacct -u $USER -S 2026-11-19 -n -o JobID,Submit,Start,NodeList,AllocTRES%40`.
-- **H6, tunnel drop (Victor + Byeolah):** during one rerun of H3 step 6, stop the tunnel (Ctrl-C in its `tmux`). Then run Byeolah's check from the RUNBOOK on the output, `PYTHONPATH=src python3 -B -m cvc.g1 inference <output.jsonl> --instances runs/g1/instances.txt` (as in the RUNBOOK's Step 3). Pass means it rejects the run (an infrastructure failure we would rerun) instead of accepting a broken trajectory.
-- **H7:** semantic (Siri) and CodeScout (Ting-Feng) on the card chosen after H4, on the same 5 tasks used before.
-- **H8 (Ting-Feng):** rerun the G4 creation check in us-central1 a few times; any VM created is deleted at once.
+- **H5:** from the metric names found in H2, write the logging that turns vLLM's per-request timings and KV usage into per-task numbers. Check it on the H3 task.
+- **H6, queue wait:** over two days, submit `vllm_serve.sbatch` for each card type a few times, `scancel` each job once it starts, and post `sacct -u $USER -S 2026-11-19 -n -o JobID,Submit,Start,NodeList,AllocTRES%40`.
+- **H6, tunnel drop:** during one rerun of H3 step 6, stop the tunnel (Ctrl-C in its `tmux`). Then run the G1 check from the RUNBOOK on the output, `PYTHONPATH=src python3 -B -m cvc.g1 inference <output.jsonl> --instances runs/g1/instances.txt` (as in the RUNBOOK's Step 3). Pass means it rejects the run (an infrastructure failure we would rerun) instead of accepting a broken trajectory.
+- **H7:** semantic and CodeScout on the card chosen after H4, on the same 5 tasks used before.
+- **H8:** rerun the G4 creation check in us-central1 a few times; any VM created is deleted at once.
 
 ## Open questions
 - Siri: did the Oct 22 A100 80GB + L4 quota request get approved? Which GPU did semantic retrieval run on, and why is its `gpu_s` 0 in `stage1_summary.csv` (93 s latency per task): CPU, or GPU time not recorded? When is Insomnia's December maintenance?
