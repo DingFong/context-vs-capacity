@@ -129,4 +129,4 @@ Do the same timing with the 4B on the same card. Post per card: loads or not (wi
 | H5 | | | |
 | H6 | | | |
 | H7 | | | |
-| H8 | | | |
+| H8 | 2026-11-19 | Ting-Feng (Claude) | Attempt 1: fail. `g4-standard-48` and `-24` stockout in us-central1-b, -c, -f; no VM created ([#33](https://github.com/DingFong/context-vs-capacity/issues/33#issuecomment-7015533464)). Retry before Nov 22. |
