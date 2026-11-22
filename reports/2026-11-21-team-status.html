@@ -1,0 +1,619 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Stage 2 Team Status</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: one reading column; each section answers one question; detail lives in <details>. */
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --fg: #1b2230;
+  --muted: #5b6475;
+  --line: #dde1e8;
+  --accent: #2f5bd3;
+  --accent-soft: #e5ecfc;
+  --ok: #1d7a46;      --ok-soft: #e1f3e8;
+  --warn: #9a5b00;    --warn-soft: #fbeed6;
+  --bad: #b3261e;     --bad-soft: #fbe3e1;
+  --idle: #5b6475;    --idle-soft: #eceef2;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12151b; --surface: #1a1f28; --fg: #e6e9ef; --muted: #9aa3b4; --line: #2c3340;
+    --accent: #8aa8ff; --accent-soft: #1f2b47;
+    --ok: #6fd39b; --ok-soft: #173326; --warn: #f0b85a; --warn-soft: #3a2c12;
+    --bad: #ff8a80; --bad-soft: #3d1c1a; --idle: #9aa3b4; --idle-soft: #252b36;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12151b; --surface: #1a1f28; --fg: #e6e9ef; --muted: #9aa3b4; --line: #2c3340;
+  --accent: #8aa8ff; --accent-soft: #1f2b47;
+  --ok: #6fd39b; --ok-soft: #173326; --warn: #f0b85a; --warn-soft: #3a2c12;
+  --bad: #ff8a80; --bad-soft: #3d1c1a; --idle: #9aa3b4; --idle-soft: #252b36;
+  color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg);
+  font: 15px/1.6 var(--font-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 32px 64px;
+}
+main { max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 44px; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.2; }
+h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 1.35rem; font-weight: 600; }
+h3 { font-size: 1.02rem; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+code { font-family: var(--font-mono); font-size: 0.86em; background: var(--idle-soft); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+section { display: flex; flex-direction: column; gap: 16px; }
+.eyebrow { font: 500 0.72rem/1 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.lede { color: var(--muted); font-size: 0.95rem; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* header */
+header { display: flex; flex-direction: column; gap: 10px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--muted); font-size: 0.88rem; }
+
+/* status pills */
+.pill { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; font: 500 0.75rem/1 var(--font-mono); padding: 5px 9px; border-radius: 999px; white-space: nowrap; }
+.pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.ok { color: var(--ok); background: var(--ok-soft); }
+.warn { color: var(--warn); background: var(--warn-soft); }
+.bad { color: var(--bad); background: var(--bad-soft); }
+.idle { color: var(--idle); background: var(--idle-soft); }
+
+/* three headline states */
+.states { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.state { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.state p { font-size: 0.9rem; color: var(--muted); }
+@media (max-width: 680px) { .states { grid-template-columns: 1fr; } }
+
+/* decisions */
+.decisions { display: flex; flex-direction: column; gap: 12px; counter-reset: d; }
+.decision { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px 18px 16px; display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 4px 14px; }
+.decision .n { grid-row: span 3; font: 700 1.3rem/1 var(--font-display); color: var(--accent); background: var(--accent-soft); width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; }
+.decision .rec { font-size: 0.93rem; }
+.decision .rec b { color: var(--accent); font-weight: 600; }
+.decision .cost { font-size: 0.86rem; color: var(--muted); }
+.decision.small { padding-block: 14px; }
+
+/* timeline */
+.tl { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; overflow-x: auto; }
+.tl-inner { min-width: 560px; position: relative; display: flex; flex-direction: column; gap: 8px; padding-top: 20px; }
+.tl-row { display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: center; gap: 10px; font-size: 0.84rem; }
+.tl-track { position: relative; height: 22px; }
+.tl-bar { position: absolute; top: 3px; height: 16px; border-radius: 4px; }
+.tl-bar.ok { background: var(--ok); } .tl-bar.warn { background: var(--warn); } .tl-bar.idle { background: var(--line); } .tl-bar.plan { background: var(--accent); opacity: 0.55; }
+.tl-axis { position: relative; height: 18px; margin-left: 140px; font: 0.7rem/1 var(--font-mono); color: var(--muted); }
+.tl-axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.tl-marks { position: absolute; top: 20px; bottom: 18px; left: 140px; right: 0; pointer-events: none; }
+.tl-mark { position: absolute; top: -6px; bottom: 0; border-left: 2px solid var(--accent); }
+.tl-mark.stop { border-left: 2px dashed var(--bad); }
+.tl-mark span { position: absolute; top: -14px; left: 4px; font: 600 0.68rem/1 var(--font-mono); white-space: nowrap; }
+.tl-mark:not(.stop) span { color: var(--accent); } .tl-mark.stop span { color: var(--bad); }
+.tl-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 0.8rem; color: var(--muted); margin-top: 6px; }
+
+/* critical path */
+.path { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
+.step { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 0.85rem; display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1 1 120px; }
+.step.now { border: 2px solid var(--bad); }
+.step b { font-family: var(--font-display); font-weight: 600; }
+.arrow { align-self: center; color: var(--muted); font-family: var(--font-mono); }
+@media (max-width: 680px) { .arrow { display: none; } }
+
+/* lists of items */
+.items { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.item { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; gap: 4px 12px; padding: 12px 16px; border-top: 1px solid var(--line); align-items: start; }
+.item:first-child { border-top: 0; }
+.item .id { font: 600 0.85rem/1.6 var(--font-mono); color: var(--muted); }
+.item .what { font-size: 0.92rem; }
+.item .what small { display: block; color: var(--muted); font-size: 0.82rem; margin-top: 2px; }
+@media (max-width: 560px) { .item { grid-template-columns: 40px minmax(0, 1fr); } .item .pill { grid-column: 2; justify-self: start; } }
+
+/* stage 1 bars */
+.bars { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+.bar-row { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; align-items: center; }
+.bar-name { font-weight: 600; font-size: 0.9rem; }
+.bar-pair { display: flex; flex-direction: column; gap: 4px; }
+.bar { position: relative; height: 14px; background: var(--idle-soft); border-radius: 3px; }
+.bar i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; }
+.bar.f1 i { background: var(--accent); }
+.bar.rec i { background: var(--ok); }
+.bar em { position: absolute; top: -1px; font: normal 500 0.72rem/16px var(--font-mono); color: var(--fg); font-variant-numeric: tabular-nums; }
+.bar-legend { display: flex; gap: 18px; font-size: 0.8rem; color: var(--muted); flex-wrap: wrap; }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; margin-right: 5px; }
+
+/* people */
+.people { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.person { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.person ol { margin: 0; padding-left: 18px; font-size: 0.9rem; }
+@media (max-width: 560px) { .people { grid-template-columns: 1fr; } }
+
+/* details */
+details { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; }
+details > summary { cursor: pointer; font-weight: 600; font-size: 0.92rem; }
+details[open] > summary { margin-bottom: 10px; }
+details p, details li { font-size: 0.88rem; }
+details ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 0.84rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: 0.78rem; }
+.note { font-size: 0.86rem; color: var(--muted); }
+/* glossary of codes */
+.gloss > summary { font-family: var(--font-display); font-size: 1.1rem; }
+.gloss-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 28px; }
+@media (max-width: 680px) { .gloss-grid { grid-template-columns: 1fr; } }
+.gloss-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.gloss-group h3 { font-size: 0.78rem; font-family: var(--font-mono); font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.gloss dl { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; font-size: 0.86rem; }
+.gloss dt { font: 600 0.82rem/1.55 var(--font-mono); color: var(--accent); white-space: nowrap; }
+.gloss dd { margin: 0; }
+footer { color: var(--muted); font-size: 0.82rem; border-top: 1px solid var(--line); padding-top: 16px; display: flex; flex-direction: column; gap: 6px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* parts and research question */
+.toc { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 0.88rem; }
+.toc a { text-decoration: none; border-bottom: 1px solid var(--accent-soft); }
+.part { border-top: 2px solid var(--line); padding-top: 22px; scroll-margin-top: 16px; }
+.part > h2 { font-size: 1.6rem; }
+h3.sub { font-size: 1.1rem; margin-top: 10px; }
+.muted { color: var(--muted); }
+.rq { background: var(--accent-soft); border-left: 4px solid var(--accent); border-radius: 0 10px 10px 0; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; }
+.rq-main { font: 600 1.25rem/1.4 var(--font-display); max-width: none; text-wrap: balance; }
+.rq-main b { color: var(--accent); }
+.rq-hyp { font-size: 0.93rem; }
+.qs, .outputs { display: grid; gap: 10px; }
+.outputs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 680px) { .outputs { grid-template-columns: 1fr; } }
+.q, .out { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 12px; align-items: start; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.q p, .out p { font-size: 0.9rem; }
+.qid { font: 600 0.8rem/1 var(--font-mono); color: var(--accent); background: var(--accent-soft); border-radius: 6px; padding: 6px 0; text-align: center; }
+.takeaways { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 680px) { .takeaways { grid-template-columns: 1fr; } }
+.takeaways > div { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.takeaways p { font-size: 0.88rem; }
+.callout { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--warn); border-radius: 0 10px 10px 0; padding: 14px 18px; display: flex; flex-direction: column; gap: 10px; }
+.callout p { font-size: 0.92rem; }
+.exp td, .exp th { vertical-align: top; }
+.exp tr.grp td { background: var(--idle-soft); font: 600 0.74rem/1.4 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); padding-top: 6px; padding-bottom: 6px; }
+.exp tr.total td { font-weight: 600; border-top: 2px solid var(--line); }
+.exp { min-width: 760px; }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <span class="eyebrow">Context vs. Capacity · team meeting</span>
+  <h1>Stage 2 team status</h1>
+  <div class="meta">
+    <span>Saturday, November 21, 2026</span>
+    <span>Ting-Feng, with Claude</span>
+    <span>Source: repo records and GitHub on Nov 21</span>
+  </div>
+  <nav class="toc" aria-label="Sections">
+    <a href="#rq">1 · Research question</a>
+    <a href="#done">2 · What we have done</a>
+    <a href="#next">3 · Next steps</a>
+    <a href="#experiments">3a · All experiments</a>
+    <a href="#final">4 · Final results and metrics</a>
+    <a href="#codes">Codes used</a>
+  </nav>
+</header>
+
+<!-- 1. research question -->
+<section aria-labelledby="rq" class="part">
+  <span class="eyebrow">Part 1</span>
+  <h2 id="rq">Research question</h2>
+  <div class="rq">
+    <p class="rq-main">On one fixed hardware setup, is it more cost-effective to spend inference resources on a <b>stronger solver</b> or on <b>better context</b>?</p>
+    <p class="rq-hyp"><b>Hypothesis:</b> good context lets the small 4B solver close part of its gap to the 30B solver, at a lower cost per resolved task. If the result goes the other way, that is still a valid finding.</p>
+  </div>
+  <div class="qs">
+    <div class="q"><span class="qid">Q1</span><div><h3>Allocation</h3><p>For each context method and solver, we measure resolve rate and cost. Which setups give the most resolved tasks for the GPU time spent?</p></div></div>
+    <div class="q"><span class="qid">Q2</span><div><h3>Compensation</h3><p>How much of the 4B → 30B gap does each context method close, and at what cost? <span class="muted">Since decision 0012, the 30B is a single reference point, so this is answered only roughly.</span></p></div></div>
+    <div class="q"><span class="qid">Q3</span><div><h3>Secondary: does better retrieval help the solver?</h3><p>On the same task, does a better Stage 1 score (finding more of the right code) lead to a better Stage 2 result?</p></div></div>
+  </div>
+  <details>
+    <summary>Why we expect a gap: the numbers from CodeScout's paper</summary>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Solver</th><th>No localization</th><th>CodeScout-14B</th><th>Gold locations</th></tr></thead>
+      <tbody>
+        <tr><td>Qwen3-4B (our 4B)</td><td>13.4%</td><td>17.2%</td><td>19.6%</td></tr>
+        <tr><td>Qwen3-Coder-30B-A3B (our 30B)</td><td>45.2%</td><td>46.0%</td><td>52.0%</td></tr>
+      </tbody>
+    </table></div>
+    <p style="margin-top:8px">Even with perfect locations, the 4B stays far below the 30B. The paper does not measure cost, though, and its context is only a list of locations, not code. Our contribution is a cost comparison that uses richer context bundles.</p>
+  </details>
+</section>
+
+<!-- 2. done -->
+<section aria-labelledby="done" class="part">
+  <span class="eyebrow">Part 2</span>
+  <h2 id="done">What we have done: Stage 1</h2>
+  <p>Stage 1 asks how well each method finds the right code, before any solver is involved. Each method retrieves code for a task, the code is packed into an 8,192-token bundle, and the bundle is scored against the gold lines. This ran on all <b>313 tasks</b>.</p>
+  <div class="bars" role="img" aria-label="File F1 and line recall by method: CodeScout 0.587 and 0.233, semantic 0.200 and 0.485, BM25 0.133 and 0.272, RepoMap 0.055 and 0.055">
+    <div class="bar-legend"><span><span class="sw" style="background:var(--accent)"></span>File F1 (right files, few wrong ones)</span><span><span class="sw" style="background:var(--ok)"></span>Line recall (share of gold lines found)</span><span>Scale 0 to 1</span></div>
+    <div class="bar-row"><span class="bar-name">CodeScout</span><div class="bar-pair">
+      <div class="bar f1"><i style="width:58.7%"></i><em style="left:calc(58.7% + 6px)">0.587</em></div>
+      <div class="bar rec"><i style="width:23.3%"></i><em style="left:calc(23.3% + 6px)">0.233</em></div></div></div>
+    <div class="bar-row"><span class="bar-name">Semantic</span><div class="bar-pair">
+      <div class="bar f1"><i style="width:20%"></i><em style="left:calc(20% + 6px)">0.200</em></div>
+      <div class="bar rec"><i style="width:48.5%"></i><em style="left:calc(48.5% + 6px)">0.485</em></div></div></div>
+    <div class="bar-row"><span class="bar-name">BM25</span><div class="bar-pair">
+      <div class="bar f1"><i style="width:13.3%"></i><em style="left:calc(13.3% + 6px)">0.133</em></div>
+      <div class="bar rec"><i style="width:27.2%"></i><em style="left:calc(27.2% + 6px)">0.272</em></div></div></div>
+    <div class="bar-row"><span class="bar-name">RepoMap</span><div class="bar-pair">
+      <div class="bar f1"><i style="width:5.5%"></i><em style="left:calc(5.5% + 6px)">0.055</em></div>
+      <div class="bar rec"><i style="width:5.5%"></i><em style="left:calc(5.5% + 6px)">0.055</em></div></div></div>
+  </div>
+  <div class="takeaways">
+    <div><h3>CodeScout is precise</h3><p>It picks the right files and uses only about 410 tokens. It finds fewer of the exact gold lines.</p></div>
+    <div><h3>Semantic finds the most</h3><p>It finds about half of the gold lines, but fills the whole 8,192-token budget, mostly with unrelated code.</p></div>
+    <div><h3>RepoMap is weakest</h3><p>It found about 5% of the gold lines, so it is left out of Stage 2. Its Stage 1 row stays in the paper.</p></div>
+  </div>
+  <p class="note"><b>Timing is not final.</b> The quality numbers above are final. The latency and GPU numbers were measured on different machines, so they will be re-measured on the Stage 2 card before we quote them.</p>
+  <details>
+    <summary>Full Stage 1 table, and other work done</summary>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Method</th><th>File F1</th><th>Line recall</th><th>Line precision</th><th>Tokens used</th></tr></thead>
+      <tbody>
+        <tr><td>CodeScout (all 313; 38 empty count as 0)</td><td>0.587</td><td>0.233</td><td>0.535</td><td>413</td></tr>
+        <tr><td>CodeScout (275 answered)</td><td>0.668</td><td>0.265</td><td>0.609</td><td>470</td></tr>
+        <tr><td>Semantic</td><td>0.200</td><td>0.485</td><td>0.070</td><td>8,185</td></tr>
+        <tr><td>BM25</td><td>0.133</td><td>0.272</td><td>0.033</td><td>8,158</td></tr>
+        <tr><td>RepoMap</td><td>0.055</td><td>0.055</td><td>0.006</td><td>8,185</td></tr>
+      </tbody>
+    </table></div>
+    <ul style="margin-top:10px">
+      <li>Gate G1 passed: one SWE-bench task was solved by the 4B in OpenHands and scored by the official harness, on a GCP L4.</li>
+      <li>Midpoint report submitted on Nov 18 (taxonomy, literature table, Stage 1).</li>
+      <li>Merged since Nov 18: PRs #27, #28, #30, #34, #35, #36, #37.</li>
+    </ul>
+  </details>
+</section>
+
+<!-- 3. next -->
+<section aria-labelledby="next" class="part">
+  <span class="eyebrow">Part 3</span>
+  <h2 id="next">Next steps</h2>
+  <p>Stage 2 lets the OpenHands agent actually solve the tasks, with and without the Stage 1 context. It needs a 48 GB GPU and Docker in one setup. We plan to serve the model on Insomnia and run the agent on a GCP VM, joined by an SSH tunnel.</p>
+
+  <div class="states">
+    <div class="state"><span class="pill ok">Done</span><h3>Stage 1</h3><p>All four methods scored on 313 tasks.</p></div>
+    <div class="state"><span class="pill warn">About 2 days behind</span><h3>Hardware tests</h3><p>Only H1 has passed. H2 and H3 were due Fri Nov 20.</p></div>
+    <div class="state"><span class="pill idle">Not started</span><h3>Stage 2 build</h3><p>None of the 7 build items has an owner or code. Due Tue Nov 24.</p></div>
+  </div>
+
+  <h3 class="sub" id="experiments">All experiments to run, in order</h3>
+  <p class="lede">Every Stage 2 run needs Insomnia (the model, Siri) and the GCP VM (the agent, Byeolah) up at the same time. All solver runs use the same 50 tasks (<code>data/subset50.jsonl</code>), one agent at a time.</p>
+  <p class="note"><b>Two roles per task.</b> The <b>owner</b> prepares the commands or script, checks the result and posts it in the issue. <b>Siri runs</b> anything that has to happen on Insomnia (submitting jobs, starting vLLM and the tunnel), because only Siri has the Columbia VPN right now. So the owner hands Siri a ready-to-run command, and Siri sends back the output.</p>
+  <div class="tablewrap"><table class="exp">
+    <thead><tr><th>#</th><th>Experiment</th><th>What runs</th><th>Runs</th><th>When</th><th>Owner · runs on Insomnia</th><th>Needs</th></tr></thead>
+    <tbody>
+      <tr class="grp"><td colspan="7">Phase 1 · Hardware tests (no paper results; they decide the setup)</td></tr>
+      <tr><td>1</td><td>H2–H7</td><td>Serve the 4B; one task end to end; load the 30B FP8 on each card; queue waits; logging check</td><td>—</td><td>Nov 21–23</td><td>Victor: H2, H4, H5 · Byeolah: H3 · Siri: H6 · Siri runs all</td><td>H2 can start now</td></tr>
+      <tr class="grp"><td colspan="7">Stage 1 follow-ups (no solver)</td></tr>
+      <tr><td>2</td><td>Re-time retrieval (W6, H7)</td><td>All four methods (CodeScout, semantic, BM25, RepoMap) on <b>all 313 tasks</b>, on one node of the chosen card type, so every latency and GPU-second in the paper comes from the same machine (decision 0017). Record <code>lscpu</code> and <code>nvidia-smi</code>, fix the CPU count, time model loading separately, and count semantic's index build in each task. Quality numbers and bundles stay from Stage 1; we only report how many tasks' spans differ. <span class="muted">About 13 GPU-hours, about 6 jobs under the 3-hour limit; not on the GPU serving Stage 2.</span></td><td>4 methods × 313</td><td>after 0016</td><td>Owner Ting-Feng (W6) · Siri runs</td><td>Decision 0016</td></tr>
+      <tr><td>3</td><td>Is the 50 like the 313?</td><td>Score semantic and BM25 on the 50 and on the 313, as already done for CodeScout (Part 4). Scoring only, no GPU</td><td>—</td><td>any time</td><td>Ting-Feng (Siri copies the files off Insomnia)</td><td>Files on Insomnia</td></tr>
+      <tr class="grp"><td colspan="7">Phase 3 · Budget pilot (gate G3)</td></tr>
+      <tr><td>4</td><td>Pilot</td><td>4B × <code>tool</code> and <code>oracle</code>, 5 tasks each. Check every must-have metric is logged, then project the cost of everything below</td><td>10</td><td>Nov 23–24</td><td>Byeolah runs the agents; Victor projects (W7) · Siri serves the model</td><td>H3, W1, W2</td></tr>
+      <tr class="grp"><td colspan="7">Phase 4 · 4B runs</td></tr>
+      <tr><td>5</td><td>4B <code>tool</code></td><td>Issue only. First, because it checks our setup against CodeScout's 13.4%</td><td>50</td><td rowspan="6">Nov 24 – Dec 1</td><td rowspan="6">Byeolah runs the agents · Siri keeps vLLM and the tunnel up</td><td>Pilot passes</td></tr>
+      <tr><td>6</td><td>4B <code>oracle-loc</code></td><td>Gold file and function names; checks against 19.6%</td><td>50</td><td>W3</td></tr>
+      <tr><td>7</td><td>4B semantic</td><td>Semantic bundle in the prompt</td><td>50</td><td>W2</td></tr>
+      <tr><td>8</td><td>4B CodeScout</td><td>CodeScout bundle in the prompt</td><td>50</td><td>W2</td></tr>
+      <tr><td>9</td><td>4B <code>oracle</code></td><td>Gold code in the prompt (upper bound)</td><td>50</td><td>W2</td></tr>
+      <tr><td>10</td><td>4B BM25</td><td>Last, and the first to drop if time runs out</td><td>50</td><td>W2</td></tr>
+      <tr class="grp"><td colspan="7">Phase 5 · 30B runs (FP8)</td></tr>
+      <tr><td>11</td><td>30B <code>tool</code></td><td>Issue only. The 30B reference point; also checks FP8 against the published 45.2%</td><td>50 (or 10–15)</td><td rowspan="2">after phase 4, by Dec 6</td><td rowspan="2">Byeolah runs the agents · Siri keeps vLLM and the tunnel up</td><td>H4 (G2)</td></tr>
+      <tr><td>12</td><td>30B best bundle</td><td>The best 4B bundle, chosen by the rule in decision 0013</td><td>50</td><td>Budget allows</td></tr>
+      <tr class="total"><td></td><td colspan="2">Total solver runs</td><td>310–410</td><td colspan="3">Each run is then scored by the SWE-bench harness, and W5 computes the after-run metrics.</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">If the pilot shows that a week is not enough, the cuts go in this order: drop #10 (BM25), cut #11 to 10–15 tasks and drop #12, then run two agents at once.</p>
+
+  <h3 class="sub">What is blocking Stage 2</h3>
+  <div class="path" role="list">
+    <div class="step" role="listitem"><span class="pill ok">pass</span><b>H1</b>Insomnia node can reach the outside</div>
+    <span class="arrow" aria-hidden="true">→</span>
+    <div class="step now" role="listitem"><span class="pill bad">bottleneck</span><b>H2</b>4B served by vLLM on Insomnia</div>
+    <span class="arrow" aria-hidden="true">→</span>
+    <div class="step now" role="listitem"><span class="pill bad">bottleneck</span><b>H3</b>One task end to end through the tunnel</div>
+    <span class="arrow" aria-hidden="true">→</span>
+    <div class="step" role="listitem"><span class="pill idle">waiting</span><b>W1 + 0016</b>Per-task logging; choose the card</div>
+    <span class="arrow" aria-hidden="true">→</span>
+    <div class="step" role="listitem"><span class="pill idle">waiting</span><b>Pilot</b>5 tasks, check the budget</div>
+    <span class="arrow" aria-hidden="true">→</span>
+    <div class="step" role="listitem"><span class="pill idle">waiting</span><b>Runs</b>4B, then 30B</div>
+  </div>
+
+  <h3 class="sub">Schedule</h3>
+  <div class="tl">
+    <div class="tl-inner">
+      <!-- scale: day 0 = Nov 19, 26 days to the end of Dec 14; position = day / 26 -->
+      <div class="tl-marks" aria-hidden="true">
+        <div class="tl-mark" style="left:7.7%"><span>today</span></div>
+        <div class="tl-mark stop" style="left:69.2%"><span>runs end</span></div>
+      </div>
+      <div class="tl-row"><span>1 · Hardware tests</span><div class="tl-track"><div class="tl-bar warn" style="left:0;width:15.4%"></div></div></div>
+      <div class="tl-row"><span>2 · Build W1–W7</span><div class="tl-track"><div class="tl-bar warn" style="left:0;width:23.1%"></div></div></div>
+      <div class="tl-row"><span>3 · Budget pilot</span><div class="tl-track"><div class="tl-bar plan" style="left:15.4%;width:7.7%"></div></div></div>
+      <div class="tl-row"><span>4 · 4B runs</span><div class="tl-track"><div class="tl-bar plan" style="left:19.2%;width:30.8%"></div></div></div>
+      <div class="tl-row"><span>5 · 30B runs</span><div class="tl-track"><div class="tl-bar plan" style="left:50%;width:19.2%"></div></div></div>
+      <div class="tl-row"><span>6 · Paper, talk</span><div class="tl-track"><div class="tl-bar plan" style="left:46.2%;width:53.8%"></div></div></div>
+      <div class="tl-axis" aria-hidden="true">
+        <span style="left:0%;transform:none">Nov 19</span>
+        <span style="left:19.2%">Nov 24</span>
+        <span style="left:46.2%">Dec 1</span>
+        <span style="left:69.2%">Dec 7</span>
+        <span style="left:100%;transform:translateX(-100%)">Dec 14</span>
+      </div>
+    </div>
+    <div class="tl-legend">
+      <span><span class="sw" style="background:var(--warn)"></span>behind plan</span>
+      <span><span class="sw" style="background:var(--accent);opacity:.55"></span>planned</span>
+    </div>
+  </div>
+  <p class="note">All runs must end by <b>Sun Dec 6</b>, before Insomnia's maintenance. 300 runs in 7 days, one at a time, leaves about 33 minutes per run. The pilot will show whether a week is enough. If it is not, we drop <code>bm25</code> first, then run the 30B on 10–15 tasks only, then run two agents at once.</p>
+
+  <h3 class="sub">What we need to decide today</h3>
+  <p class="lede">Ting-Feng's proposal is in blue. The team agrees or changes it.</p>
+  <div class="decisions">
+    <div class="decision">
+      <span class="n">1</span>
+      <h3>Who runs H2 and H3 this weekend?</h3>
+      <p class="rec"><b>Proposal:</b> Victor prepares H2 today (the commands, and which metric names to read), and Siri runs it, because only Siri has the Columbia VPN right now. On Sunday, Byeolah owns H3 and runs the VM side, as in G1; Siri starts vLLM and the tunnel. If H3 has still not been <em>run</em> by Sunday, move the fallback check from Sun Nov 22 to Tue Nov 24. Do not switch to the 4B-only plan. A test we have not run has not failed.</p>
+      <p class="cost">Cost: each day of delay comes out of the 4B runs, and <code>bm25</code> is the first condition to go. Decision 0015 still says Nov 22, so if we move the date, Ting-Feng writes a short decision record for it.</p>
+    </div>
+    <div class="decision">
+      <span class="n">2</span>
+      <h3>Who owns each build item (W1–W7)?</h3>
+      <p class="rec"><b>Proposal:</b> Siri runs everything on Insomnia; owners prepare and check. Victor: H2, H4, H5, W1, W4, W7. Byeolah: H3, the VM side of all runs, W2, W3. Siri: H6. Ting-Feng: W6 (the re-timing script) and experiment #3. Pick an owner for W5 in this meeting, and claim each item in its GitHub issue. W2, W3 and W5 can start today without any hardware.</p>
+    </div>
+    <div class="decision">
+      <span class="n">3</span>
+      <h3>How much GCP credit is left on each account?</h3>
+      <p class="rec"><b>Please check:</b> Google Cloud console → Billing → Credits. We started with about $400 across four accounts.</p>
+      <p class="cost">The budget pilot passes only if all of Stage 2 needs at most 80% of what is left. The Stage 2 VM needs no GPU, so a CPU-only VM may be much cheaper than our L4 VM.</p>
+    </div>
+    <div class="decision">
+      <span class="n">4</span>
+      <h3>How do we keep vLLM running for a week?</h3>
+      <p class="rec"><b>Proposal:</b> check the longest job time Insomnia allows (<code>scontrol show partition burst</code>). Then either request that, or make W4 resubmit the job and restart the tunnel automatically.</p>
+      <p class="cost">Why: the serve script ends each job after 3 hours. A week of runs would mean about 55 restarts, each with a new node, a new tunnel and a new queue wait.</p>
+    </div>
+    <div class="decision small">
+      <span class="n">5</span>
+      <h3>Three quick items</h3>
+      <p class="rec"><b>For information, decided (decision 0017):</b> all four retrieval methods are re-timed on all 313 tasks, not only semantic and CodeScout, because BM25 and RepoMap run on the CPU, which also differs between machines. Semantic's index build counts in each task's cost. W1 splits each run's time into solver GPU, tool time on the VM, and other (tunnel, network).</p>
+      <p class="rec">Does anyone know the exact date of Insomnia's December maintenance? Should <code>reports/g1.md</code> move to <code>main</code>? <b>Proposal:</b> yes, because Stage 2 reuses its procedure.</p>
+    </div>
+  </div>
+
+  <h3 class="sub">A possible first step for each person</h3>
+  <p class="lede">Only a proposal. Owners are chosen in decision 2.</p>
+  <div class="people">
+    <div class="person"><h3>Siri · runs everything on Insomnia</h3><ol><li>Run H2 today with Victor's commands; post the output in #33</li><li>Sunday: start vLLM and the tunnel for Byeolah's H3</li><li>Own H6 (queue waits); run H4, H5 and the W6 re-timing jobs</li><li>Keep vLLM and the tunnel up during the pilot and all runs</li><li>Close issue #17 if the taxonomy is done</li></ol></div>
+    <div class="person"><h3>Victor · measurement and cost</h3><ol><li>H2: prepare the commands; read the vLLM metric names</li><li>H4: 30B FP8 load and speed per card; H5 = W1 logging</li><li>W4: infrastructure-failure check, after H6</li><li>W7: budget projection, after the pilot</li></ol></div>
+    <div class="person"><h3>Byeolah · GCP VM and prompts</h3><ol><li>H3 on Sunday: own it, run the VM side (Byeolah drove G1)</li><li>Run the agents for the pilot and all runs</li><li>W2 bundle in the prompt; W3 <code>oracle-loc</code> prompt</li><li>Review PR #24, then #23</li></ol></div>
+    <div class="person"><h3>Ting-Feng · Stage 1 follow-ups</h3><ol><li>W6: the re-timing script for all four methods, ready for Siri to submit after decision 0016; then regenerate the Stage 1 timing columns</li><li>Experiment #3: check that the 50 are like the 313 for semantic and BM25</li><li>Write the decision records (0016, and the date change if we make it)</li><li>Review PRs; answer questions about the Stage 1 code</li></ol></div>
+  </div>
+  <p class="note"><b>Still open:</b> W5 (post-run metrics, needed once the 4B runs start) has no owner. <b>Risk:</b> every Insomnia step depends on one person. Anyone who can get the VPN should set it up this week, so someone else can restart vLLM or the tunnel when Siri is busy.</p>
+
+  <details>
+    <summary>Hardware tests H1–H8 (results go in issue #33)</summary>
+    <div class="items">
+      <div class="item"><span class="id">H1</span><span class="what">Insomnia compute node can reach the outside<small>Siri, Nov 19. The tunnel can start on the compute node. All 6 H100 GPUs were busy at the time.</small></span><span class="pill ok">pass</span></div>
+      <div class="item"><span class="id">H2</span><span class="what">4B served by vLLM on Insomnia, metric names recorded<small>Owner Victor (commands, metric names for W1) · Siri runs. About 3 commands. Can start now.</small></span><span class="pill bad">not run</span></div>
+      <div class="item"><span class="id">H3</span><span class="what">One task end to end through the tunnel<small>Owner Byeolah (VM side) · Siri starts vLLM and the tunnel. Needs H2. Costs about $1–2 (already approved). Insomnia and the VM must be up at the same time.</small></span><span class="pill bad">not run</span></div>
+      <div class="item"><span class="id">H4</span><span class="what">30B (FP8) loads at 65,536 tokens on L40S / H100 / A6000<small>Owner Victor (the speeds feed W7) · Siri runs. Needs H2. Record tokens per second on each card.</small></span><span class="pill idle">waiting</span></div>
+      <div class="item"><span class="id">H5</span><span class="what">Per-task GPU time, peak memory and wall time are logged<small>Owner Victor (same as W1) · Siri runs.</small></span><span class="pill idle">waiting</span></div>
+      <div class="item"><span class="id">H6</span><span class="what">Queue wait per card; a dropped tunnel gets flagged<small>Owner Siri. The queue part can start now.</small></span><span class="pill idle">not run</span></div>
+      <div class="item"><span class="id">H7</span><span class="what">Re-time all four retrieval methods on the chosen card<small>Owner Ting-Feng (W6) · Siri runs. After decision 0016. Same run as W6 (experiment #2, all 313 tasks).</small></span><span class="pill idle">waiting</span></div>
+      <div class="item"><span class="id">H8</span><span class="what">Create a GCP G4 machine (96 or 48 GB)<small>Optional, anyone with GCP: only a backup now that the plan uses Insomnia. Attempt 1 on Nov 19: out of stock in all three zones. Retries on Nov 20–21 not posted.</small></span><span class="pill warn">failed once</span></div>
+    </div>
+  </details>
+  <details>
+    <summary>Build items W1–W7</summary>
+    <div class="items">
+      <div class="item"><span class="id">W1</span><span class="what">Run logging: GPU-seconds from vLLM per task, tokens, steps, wall time<small>Wall time is split in three (decision 0017): solver GPU time, tool time on the VM (from the OpenHands event log), and other (tunnel, network). Needs H2's metric names. Start from the <code>RunRecord</code> fields in issue #13, but take GPU time from vLLM, not from the old "batch time ÷ tasks" rule. <code>src/cvc/cost.py</code> does not exist yet.</small></span><span class="pill bad">blocked by H2</span></div>
+      <div class="item"><span class="id">W2</span><span class="what">Put the Stage 1 bundle in the prompt<small>One template for every condition. The prompts differ only in the bundle block.</small></span><span class="pill ok">can start</span></div>
+      <div class="item"><span class="id">W3</span><span class="what"><code>oracle-loc</code> prompt builder<small>Gold files and functions, in CodeScout's format (issue #16).</small></span><span class="pill ok">can start</span></div>
+      <div class="item"><span class="id">W4</span><span class="what">Infrastructure-failure check<small>A run that lost the tunnel or the VM is rerun, never scored as unresolved. Needs H6.</small></span><span class="pill idle">waiting</span></div>
+      <div class="item"><span class="id">W5</span><span class="what">Post-run metrics<small>Memory-time, patch location F1, partial test pass, failure type. Computed from saved outputs.</small></span><span class="pill ok">can start</span></div>
+      <div class="item"><span class="id">W6</span><span class="what">Re-time Stage 1 and regenerate its timing columns<small>All four methods, all 313 tasks, one node type (experiment #2, decision 0017). After decision 0016.</small></span><span class="pill idle">waiting</span></div>
+      <div class="item"><span class="id">W7</span><span class="what">Budget projection (<code>scripts/estimate_budget.py</code>)<small>Needs W1 and the pilot's records.</small></span><span class="pill idle">waiting</span></div>
+    </div>
+  </details>
+  <details>
+    <summary>Loose ends (PRs and issues)</summary>
+    <div class="items">
+      <div class="item"><span class="id">#24</span><span class="what">Trajectory extraction and Stage 1 scoring for <code>tool</code> (T12), then #23 (T16 docs)<small>Ting-Feng applied the Nov 8 review items on Nov 19. Merge #24 first.</small></span><span class="pill warn">Byeolah to review</span></div>
+      <div class="item"><span class="id">#17</span><span class="what">Taxonomy and literature table<small>Done for the midpoint? If so, close it.</small></span><span class="pill warn">Siri to confirm</span></div>
+      <div class="item"><span class="id">#14 #15</span><span class="what">30B serving gate and budget pilot issues<small>Their text still mentions the A100 80GB and a 131K context. Update after decision 0016.</small></span><span class="pill idle">later</span></div>
+    </div>
+  </details>
+</section>
+
+<!-- 4. final results -->
+<section aria-labelledby="final" class="part">
+  <span class="eyebrow">Part 4</span>
+  <h2 id="final">Final results and metrics</h2>
+  <p>Every Stage 2 condition runs on the same <b>50 tasks</b>, drawn from the 313 by repository (<code>data/subset50.jsonl</code>), on one GPU type, with one agent at a time. Because every condition sees the same tasks, we compare them task by task.</p>
+
+  <p>The runs are experiments 4–12 in <a href="#experiments">Part 3</a>.</p>
+
+  <h3 class="sub">What the final paper will show</h3>
+  <div class="outputs">
+    <div class="out"><span class="qid">Q1</span><div><h3>Cost vs. success plot</h3><p>Each condition as a point: GPU-seconds per task against resolve rate. The points with no cheaper and better rival form the frontier.</p></div></div>
+    <div class="out"><span class="qid">Q1</span><div><h3>Main table</h3><p>Per condition: resolve rate, GPU-seconds per task and per resolved task, memory-time, tokens and steps.</p></div></div>
+    <div class="out"><span class="qid">Q2</span><div><h3>4B with context vs. 30B</h3><p>Each 4B bundle against the 30B <code>tool</code> point, in resolve rate and in cost.</p></div></div>
+    <div class="out"><span class="qid">Q3</span><div><h3>Stage 1 → Stage 2</h3><p>Per task: does a higher line recall go with a resolved task or a better-placed patch?</p></div></div>
+    <div class="out"><span class="qid">E1</span><div><h3>Setup check</h3><p>Our 4B <code>tool</code> and <code>oracle-loc</code> rates against CodeScout's 13.4% and 19.6%, and our 30B against 45.2%.</p></div></div>
+    <div class="out"><span class="qid">Why</span><div><h3>Failure types</h3><p>For each unresolved task: no patch, patch does not apply, ran out of steps, wrong file, or right file but wrong fix.</p></div></div>
+  </div>
+
+  <h3 class="sub">Metrics</h3>
+  <div class="items">
+    <div class="item"><span class="id">1</span><span class="what">Resolve rate<small>Official SWE-bench harness.</small></span><span class="pill ok">must have</span></div>
+    <div class="item"><span class="id">2</span><span class="what">GPU-seconds per task and per resolved task<small>Retrieval plus solver. Solver time is read from vLLM during the run and cannot be recovered afterwards. This is our main cost measure.</small></span><span class="pill ok">must have</span></div>
+    <div class="item"><span class="id">3</span><span class="what">Tokens, steps and wall time<small>Wall time is split into solver GPU, VM tool time and other (decision 0017). Queue waits and reruns are counted separately.</small></span><span class="pill ok">must have</span></div>
+    <div class="item"><span class="id">4</span><span class="what">Memory footprint and memory-time<small>The 30B needs a 48 GB card, while the 4B fits a 24 GB card. Memory is where the two solvers really differ.</small></span><span class="pill ok">must have</span></div>
+    <div class="item"><span class="id">5</span><span class="what">Patch location F1<small>Did the patch edit the right files and functions? Every task gets a score, even unresolved ones.</small></span><span class="pill ok">must have</span></div>
+    <div class="item"><span class="id">6</span><span class="what">Partial test pass<small>Share of the target tests that pass, and how many existing tests the patch breaks.</small></span><span class="pill ok">must have</span></div>
+    <div class="item"><span class="id">7</span><span class="what">Failure type<small>One label per unresolved task (see above).</small></span><span class="pill ok">must have</span></div>
+    <div class="item"><span class="id">P1</span><span class="what">Nice to have, only if time allows<small>Steps before the first edit; throughput at higher concurrency; dollar estimate on the cheapest card; prefill vs. decode time; hand-read failure trajectories.</small></span><span class="pill idle">optional</span></div>
+  </div>
+
+  <h3 class="sub">Which claim rests on which data</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Claim</th><th>Data</th><th>Tasks</th><th>How strong</th></tr></thead>
+    <tbody>
+      <tr><td>Method A finds the right code better than method B</td><td>Stage 1</td><td>313</td><td>Strong: 95% intervals already computed</td></tr>
+      <tr><td>Bundle X changes resolve rate or cost compared with <code>tool</code> (4B)</td><td>Stage 2</td><td>50, paired</td><td>Primary tests, fixed in advance (see below)</td></tr>
+      <tr><td>4B with context vs. 30B</td><td>Stage 2, one 30B point</td><td>50</td><td>Rough</td></tr>
+      <tr><td>Better retrieval leads to better solving</td><td>Stage 1 × Stage 2, per task</td><td>50 × each condition</td><td>Descriptive</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="callout">
+    <h3>Are the 50 tasks like the 313?</h3>
+    <p>The ranking of retrieval methods comes from all 313 tasks. Stage 2 only needs the 50 to be a fair sample of them. A first check on CodeScout, using the same scorer:</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>CodeScout</th><th>All 313 (95% interval)</th><th>The 50 Stage 2 tasks (95% interval)</th></tr></thead>
+      <tbody>
+        <tr><td>File F1</td><td>0.587 (0.544–0.632)</td><td>0.571 (0.462–0.677)</td></tr>
+        <tr><td>Line recall</td><td>0.233 (0.201–0.265)</td><td>0.186 (0.120–0.256)</td></tr>
+        <tr><td>Empty bundles</td><td>38 of 313 (12%)</td><td>6 of 50 (12%)</td></tr>
+      </tbody>
+    </table></div>
+    <p>The 50 are close on file F1 and slightly harder on lines, with every value inside the 313's interval or near it. <b>To do:</b> run the same check for semantic and BM25 (their per-task scores are on Insomnia), and confirm that the methods keep the same order on the 50.</p>
+  </div>
+
+  <div class="callout">
+    <h3>What to expect from 50 tasks</h3>
+    <p>From CodeScout's numbers, the 4B should resolve about 7 of 50 tasks with <code>tool</code> and about 10 with gold locations. The 30B should resolve about 22. Differences between bundles may be only one to three tasks, which resolve rate alone cannot separate. That is why the plan adds measures every task has, such as patch location F1 and partial test pass, and compares conditions task by task.</p>
+    <p><b>Primary tests, fixed before the runs:</b> each bundle against <code>tool</code> on the 4B, for resolve rate (McNemar's test) and for cost per resolved task (paired bootstrap 95% intervals), with a Holm correction. Everything else is reported descriptively.</p>
+  </div>
+</section>
+
+<!-- codes -->
+<section aria-labelledby="codes" class="part">
+  <details class="gloss" open>
+    <summary id="codes">Codes used in this report</summary>
+    <div class="gloss-grid">
+      <div class="gloss-group">
+        <h3>Hardware tests (issue #33)</h3>
+        <dl>
+          <dt>H1</dt><dd>Can an Insomnia GPU node reach the outside (needed for the tunnel)?</dd>
+          <dt>H2</dt><dd>Serve the 4B with vLLM on Insomnia; record vLLM's metric names</dd>
+          <dt>H3</dt><dd>Run one SWE-bench task end to end: model on Insomnia, OpenHands on a GCP VM, joined by the tunnel</dd>
+          <dt>H4</dt><dd>Load the 30B (FP8) on each candidate card; measure its speed</dd>
+          <dt>H5</dt><dd>Log GPU time, peak memory and wall time per task (same as W1)</dd>
+          <dt>H6</dt><dd>Measure queue waits per card; check that a dropped tunnel is detected</dd>
+          <dt>H7</dt><dd>Re-time all four retrieval methods on the chosen card</dd>
+          <dt>H8</dt><dd>Try to create a GCP G4 machine (96 or 48 GB GPU)</dd>
+        </dl>
+      </div>
+      <div class="gloss-group">
+        <h3>Build items (Stage 2 plan)</h3>
+        <dl>
+          <dt>W1</dt><dd>Per-task run logging: GPU-seconds, tokens, steps, wall time</dd>
+          <dt>W2</dt><dd>Put a Stage 1 context bundle into the solver's prompt</dd>
+          <dt>W3</dt><dd>Build the <code>oracle-loc</code> prompt (gold file and function names)</dd>
+          <dt>W4</dt><dd>Detect runs broken by the infrastructure and rerun them</dd>
+          <dt>W5</dt><dd>Metrics computed after the runs (patch location F1, partial tests, failure type, memory-time)</dd>
+          <dt>W6</dt><dd>Re-time Stage 1 and regenerate its timing columns</dd>
+          <dt>W7</dt><dd>Project the cost of all Stage 2 runs against our credit</dd>
+        </dl>
+      </div>
+      <div class="gloss-group">
+        <h3>Stages, gates and checks</h3>
+        <dl>
+          <dt>Stage 1</dt><dd>Score each method's context against the gold lines, without a solver (done)</dd>
+          <dt>Stage 2</dt><dd>Let OpenHands actually solve the tasks, with and without that context</dd>
+          <dt>G1</dt><dd>Gate: one task solved and scored end to end (passed on a GCP L4)</dd>
+          <dt>G2</dt><dd>Gate: the 30B can be served (issue #14)</dd>
+          <dt>G3</dt><dd>Gate: 5-task budget pilot; the full grid must fit 80% of our credit (issue #15)</dd>
+          <dt>E1</dt><dd>Check our setup against CodeScout's published resolve rates (13.4%, 19.6%, 45.2%)</dd>
+          <dt>P0 / P1</dt><dd>Must-have / nice-to-have metrics (decision 0012)</dd>
+        </dl>
+      </div>
+      <div class="gloss-group">
+        <h3>Decisions (<code>docs/decisions/</code>)</h3>
+        <dl>
+          <dt>0008</dt><dd>Cost accounting (T13) moves to Victor</dd>
+          <dt>0012</dt><dd>Stage 2 = cost study on the 4B, plus one 30B FP8 reference; defines the metrics</dd>
+          <dt>0013</dt><dd>The 30B also runs with the best 4B bundle, if the budget allows</dd>
+          <dt>0014</dt><dd>Stage 2 fits one 48 GB GPU (4B BF16, 30B FP8, 64K context)</dd>
+          <dt>0015</dt><dd>Proposed fallback: 4B only on a GCP L4 if no 48 GB setup works by Nov 22</dd>
+          <dt>0016</dt><dd>Not written yet: the card we choose and the measurement rules</dd>
+          <dt>0017</dt><dd>Re-time all four methods on all 313 tasks; semantic index counted per task; run time split in three</dd>
+        </dl>
+      </div>
+      <div class="gloss-group">
+        <h3>Tasks and issues (Tn = issue #n)</h3>
+        <dl>
+          <dt>T12 · #24</dt><dd>Read which code the <code>tool</code> agent viewed, and score it like Stage 1 (Byeolah)</dd>
+          <dt>T13 · #13</dt><dd>Cost accounting and budget projection; becomes W1 + W7 (Victor)</dd>
+          <dt>T16 · #16, #23</dt><dd>E1 pilot: 4B <code>tool</code> (Byeolah) and <code>oracle-loc</code> (Ting-Feng)</dd>
+          <dt>T17 · #17</dt><dd>Taxonomy and literature table (Siri)</dd>
+          <dt>T18</dt><dd>Midpoint report (submitted Nov 18)</dd>
+          <dt>#33</dt><dd>Where hardware test results are posted</dd>
+        </dl>
+      </div>
+      <div class="gloss-group">
+        <h3>Conditions and methods</h3>
+        <dl>
+          <dt>tool</dt><dd>The solver gets only the issue and explores on its own (baseline)</dd>
+          <dt>oracle-loc</dt><dd>The solver also gets the gold file and function names</dd>
+          <dt>oracle</dt><dd>The solver gets the gold code itself (upper bound, not achievable in practice)</dd>
+          <dt>CodeScout</dt><dd>A trained 4B model that searches the repo for relevant code</dd>
+          <dt>semantic</dt><dd>Embedding search over code chunks (GPU)</dd>
+          <dt>BM25</dt><dd>Keyword search (CPU)</dd>
+          <dt>RepoMap</dt><dd>A ranked map of the repo's definitions (CPU; not in Stage 2)</dd>
+        </dl>
+      </div>
+      <div class="gloss-group">
+        <h3>Models and machines</h3>
+        <dl>
+          <dt>4B</dt><dd>Qwen3-4B-Instruct-2507, the small solver</dd>
+          <dt>30B</dt><dd>Qwen3-Coder-30B-A3B-Instruct, the large solver (FP8 weights)</dd>
+          <dt>Insomnia</dt><dd>Columbia's GPU cluster: free GPUs, but no Docker</dd>
+          <dt>GCP VM</dt><dd>Our Google Cloud machine with Docker, paid from course credit</dd>
+          <dt>G4 / L4</dt><dd>GCP GPU types: G4 = RTX PRO 6000 (out of stock), L4 = 24 GB (too small for the 30B)</dd>
+          <dt>vLLM</dt><dd>The server that runs the model and reports its timings</dd>
+          <dt>OpenHands</dt><dd>The agent harness that solves each task</dd>
+        </dl>
+      </div>
+    </div>
+  </details>
+</section>
+
+<footer>
+  <span>Sources: <code>docs/specs/2026-10-17-context-vs-capacity-design.md</code>, <code>docs/plans/2026-11-19-stage2-plan.md</code>, <code>docs/plans/2026-11-18-stage2-hardware.md</code>, decisions 0012–0015, <code>reports/PROGRESS.md</code>, <code>reports/stage1_summary.csv</code>.</span>
+  <span>If you did something that is not listed here, it has not been posted in an issue or PR yet. Please say so at the meeting.</span>
+</footer>
+
+</main>
+
+
+</body>
+</html>
