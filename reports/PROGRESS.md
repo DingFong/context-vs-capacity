@@ -1,6 +1,7 @@
 # Progress ledger
 
 ## Next
+- Once the planned hardware checks and budget pilot are complete, run the Stage 2 solvers on the same [50 tasks](../data/subset50.jsonl) and report how many each configuration resolves.
 - Stage 2 plan `docs/plans/2026-11-19-stage2-plan.md` written after decision 0012 was accepted (2026-11-19; metrics P0/P1, concurrency 1, E1 keeps 4B `oracle-loc`). Merged to `main` in PR #34 (2dde7c4, 2026-11-19). Open: W3 owner (Ting-Feng or Byeolah, T16). New build items: W2 bundle-in-prompt (no code exists), W3 `oracle-loc` builder (T16), W7 budget projection (T13). H8 attempt 1 on 2026-11-19: G4 stockout; retry Nov 20 and 21.
 - H3 is pending after H1/H2. Ting-Feng approved about $1–2 for the H3 GCP run only on 2026-11-18. Stop the VM afterwards. See `1744a10` and the [hardware plan](../docs/plans/2026-11-18-stage2-hardware.md#how-to-take-part).
 - Midpoint (T18) submitted 2026-11-18. #27 (CodeScout) and #28 (lit row) merged 2026-11-18. #30 (Stage 1 runner) merged 2026-11-19 with the provisional-timing note; timing columns get regenerated once after H7 (W6). G1 PR #22 closed unmerged (`reports/g1.md` only on `t6-harness-spike`). Issue #33 "Stage 2 hardware tests" is open (no results as of 2026-11-19). Left: #24 and #23 — the 11/8 review items were applied by Ting-Feng with Claude on 2026-11-19 (#24 f9ad3be, #23 46d7656, main merged in); review requested from Byeolah on #24 and #23 (comments 2026-11-19, both MERGEABLE); merge #24 before #23 after her review.
@@ -10,6 +11,7 @@
 - Pre-plan check 2026-11-19 (before the team meeting on the Stage 2 plan): Stage 1 quality columns and the taxonomy are fine. Loose ends: #24/#23 (Byeolah), #35 and issue #17 (Siri: taxonomy done?), `reports/g1.md` only on `t6-harness-spike` (move to main? ask at the meeting), and `stage1_summary.csv` timing columns are stale (CodeScout row predates cf77343; semantic gpu_s 0), so do not quote them before W6.
 
 ## Done
+- Experiment 3 (analysis commit `3357797`) supports using the fixed 50 tasks for paired Stage 2 runs. On both 313 and 50 tasks, file F1 ranked CodeScout > Semantic > BM25, and line recall ranked Semantic > BM25 > CodeScout. All three recovered fewer relevant lines on average on the 50. RepoMap has a full-pool score only. Solver success will be measured in Stage 2. [Four-method HTML report](stage1_subset50_comparison.html) · [Semantic and BM25 results and reproduction command](stage1_subset50_comparison.md). Verified with `uv run --offline --frozen --group bm25 --group semantic pytest -q` (100 passed, 5 skipped, 3 deselected).
 - T11 Stage 1 runner merged 06085d3 (PR #30, issue #11 closed) — uv run --group bm25 pytest --ignore=tests/methods/test_semantic.py on main → 85 passed, 5 skipped; stage1_summary.csv timing columns provisional until H7
 - Main merged into PR branches #30 664a454, #24 0c9fb7a, #23 1f29abc (list conflicts in AGENTS.md / PROGRESS.md, both sides kept) — uv run --group bm25 pytest --ignore=tests/methods/test_semantic.py → 85 / 116 / 116 passed; GitHub: all three MERGEABLE (2026-11-19)
 - Stale issues #19, #18, #6, #1 closed with a reason (2026-11-19); #17 left open for Siri

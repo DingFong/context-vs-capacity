@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Experiment 3 · Stage 1 subset comparison</title><style>*{box-sizing:border-box}html{color:#172d2b;background:#f4f5ef}body{margin:0;font:17px/1.58 Inter,system-ui,sans-serif}main{max-width:960px;padding:clamp(20px,6vw,80px);margin:auto;background:#fffefa;border-top:7px solid #216251}h1,h2{font-family:Georgia,serif;line-height:1.12;text-wrap:balance}h1{font-size:clamp(31px,4.6vw,54px);margin:.25em 0 .45em}h2{margin:2em 0 .55em;font-size:1.65em}h3{margin:1.4em 0 .3em;color:#24584c}.finding{padding:1em 1.2em;background:#e9f2eb;border-left:4px solid #216251;font-weight:550}p,li{overflow-wrap:anywhere}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;font-size:.91em;font-variant-numeric:tabular-nums}th,td{padding:.65em .75em;text-align:left;border-bottom:1px solid #d7dfd7}th{background:#edf2ed}td:not(:first-child){white-space:nowrap}code{font-size:.85em}pre{padding:1em;background:#edf2ed;white-space:pre-wrap;overflow-wrap:anywhere}li{margin:.35em 0}@media print{main{padding:0}h2,h3{break-after:avoid}table,tr{break-inside:avoid}}summary{cursor:pointer;font-weight:650;padding:1rem 0;color:#24584c}details{margin-top:2rem;border-top:1px solid #bdcdc4}caption{text-align:left;font-weight:650;margin:1.3rem 0 .4rem}main>h1{line-height:1.25}</style><main><h1>從 313 題縮到 50 題，搜尋方法的排名會變嗎？</h1>
+<p>修程式之前，AI 要先找到相關程式碼。團隊在 313 道修錯題上比較了四種搜尋方法，下一階段計畫挑其中固定的 50 題做修復實驗。這次先檢查：只看這 50 題，對搜尋方法的判斷會不會改變？</p>
+<p class="finding"><strong>已有兩組成績的三種方法，排名一致。</strong>CodeScout 最能鎖定正確檔案；Semantic 找回最多相關程式碼行。第四種方法 RepoMap 目前只有全集成績。</p>
+<div class="scroll"><table><caption>四種方法在兩組題目上的平均表現</caption><thead><tr><th>方法</th><th>檔案 F1<br>313 題</th><th>檔案 F1<br>50 題</th><th>行找回率<br>313 題</th><th>行找回率<br>50 題</th></tr></thead><tbody><tr><th scope="row">CodeScout（模型搜尋）</th><td>0.587</td><td>0.571</td><td>23.3%</td><td>18.6%</td></tr><tr><th scope="row">Semantic（語意搜尋）</th><td>0.200</td><td>0.212</td><td>48.5%</td><td>44.9%</td></tr><tr><th scope="row">BM25（關鍵字搜尋）</th><td>0.133</td><td>0.152</td><td>27.2%</td><td>22.5%</td></tr><tr><th scope="row">RepoMap（程式結構圖）</th><td>0.055</td><td>待補</td><td>5.5%</td><td>待補</td></tr></tbody></table></div>
+<p>檔案 F1 同時衡量有沒有漏掉正確檔案、是否選進無關檔案，最高為 1。行找回率衡量每題真正相關的程式碼行，平均有多少被找到。兩項都是越高越好。</p>
+<p><strong>怎麼讀：</strong>在 50 題中，CodeScout 的檔案 F1 最高（0.571），但平均只找回 18.6% 的相關行。Semantic 鎖定檔案的分數較低，卻找回 44.9% 的相關行。</p>
+<h2>對下一步的意義</h2><p>照原計畫讓 AI 分別用 Semantic 和 CodeScout 跑這 50 題，看各自實際修好幾題。對照組包括 AI 自己用工具搜尋、直接提供已知的正確上下文。BM25 視時間加入。RepoMap 在 313 題的兩項指標均最低，團隊已決定不列入下一階段。</p>
+<p>三種有完整對照的方法，在 50 題上都找回較少相關行。因此這次結果支持它們的相對排序；修復成功率仍需下一階段實測。</p>
+<details lang="en"><summary>English team summary</summary><p>Proceed with the same 50 tasks for the planned Stage 2 comparison. Across both the full 313 and the selected 50, CodeScout ranked first on file F1, followed by Semantic and BM25. Semantic recovered the largest share of relevant lines, followed by BM25 and CodeScout. All three recovered fewer relevant lines on the 50 than on the full pool. RepoMap has a full-pool score only and is outside the Stage 2 plan. The next experiment measures how many of these 50 tasks each solver configuration actually fixes.</p></details>
+<details><summary>各方法的資料來源與缺口</summary><ul>
+<li>313 題：四種方法均取自 <a href="stage1_summary.csv">Stage 1 品質總表</a>的全題平均。</li>
+<li>50 題：使用同一份<a href="../data/subset50.jsonl">固定題單</a>。Semantic 和 BM25 由逐題分數重算。CodeScout 引用<a href="2026-11-21-team-status.html">團隊 11 月 21 日報告第 4 部分</a>，檔案 F1 的 95% 區間為 0.462–0.677，行找回率為 12.0%–25.6%。</li>
+<li>RepoMap：目前沒有取到可核對的逐題分數。313 題的平均無法反推 50 題，因此保留缺口，也不推定它在 50 題排最後。</li>
+<li>實際分組見 <a href="../docs/plans/2026-11-19-stage2-plan.md">Stage 2 計畫</a>。</li></ul></details>
+<details><summary>本次 Semantic 與 BM25 的英文分析、信賴區間與重現指令</summary><article lang="en"><h1>Stage 1 Subset Comparison: All 313 vs. 50 Stage 2 Tasks</h1>
+<p class="finding">Semantic ranked ahead of BM25 on both measures in both samples. On the 50 tasks, mean line recall fell by 3.6 percentage points for Semantic and 4.6 for BM25.</p>
+<p>Experiment 3 compares retrieval scores for the selected subset (<code>data/subset50.jsonl</code>, n = 50) with the full input pool (<code>data/pool.jsonl</code>, n = 313) for the frozen Stage 1 retrieval scores, reproducing the CodeScout comparison format in <code>reports/2026-11-21-team-status.html</code> (Part 4).</p>
+<h2>1. Per-method comparison (Part 4 format)</h2>
+<p>Task-mean file F1 and line recall are reported with 95% percentile bootstrap confidence intervals (<code>n = 1,000</code>, <code>seed = 0</code>, matching <code>scripts/pack_and_score.py:bootstrap_ci</code>). Empty bundles (<code>n_spans == 0</code>) are counted explicitly and included as 0 in the means (decision 0010 convention). Rows are selected by <code>instance_id</code> in the tracked manifest order (<code>data/pool.jsonl</code> for the full pool, <code>data/subset50.jsonl</code> for the subset), so point estimates and bootstrap intervals are invariant to score-file row order.</p>
+<h3>Semantic</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Semantic</th>
+<th>All 313 (95% interval)</th>
+<th>The 50 subset tasks (95% interval)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>File F1</td>
+<td>0.200 (0.182–0.217)</td>
+<td>0.212 (0.173–0.255)</td>
+</tr>
+<tr>
+<td>Line recall</td>
+<td>0.485 (0.445–0.527)</td>
+<td>0.449 (0.355–0.554)</td>
+</tr>
+<tr>
+<td>Empty bundles (<code>n_spans == 0</code>)</td>
+<td>0 of 313 (0.0%)</td>
+<td>0 of 50 (0.0%)</td>
+</tr>
+</tbody>
+</table></div>
+<h3>BM25</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>BM25</th>
+<th>All 313 (95% interval)</th>
+<th>The 50 subset tasks (95% interval)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>File F1</td>
+<td>0.133 (0.120–0.147)</td>
+<td>0.152 (0.119–0.186)</td>
+</tr>
+<tr>
+<td>Line recall</td>
+<td>0.272 (0.235–0.310)</td>
+<td>0.225 (0.145–0.312)</td>
+</tr>
+<tr>
+<td>Empty bundles (<code>n_spans == 0</code>)</td>
+<td>0 of 313 (0.0%)</td>
+<td>0 of 50 (0.0%)</td>
+</tr>
+</tbody>
+</table></div>
+<h2>2. Method ranking on the full pool vs. the subset</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>All 313 ranking</th>
+<th>Subset 50 ranking</th>
+<th>Ranking changed?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>File F1</td>
+<td>Semantic &gt; BM25</td>
+<td>Semantic &gt; BM25</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Line recall</td>
+<td>Semantic &gt; BM25</td>
+<td>Semantic &gt; BM25</td>
+<td>No</td>
+</tr>
+</tbody>
+</table></div>
+<p>Between the evaluated methods (Semantic, BM25), the file F1 ordering is <strong>unchanged</strong> (<code>Semantic &gt; BM25</code> on all 313 vs. <code>Semantic &gt; BM25</code> on the 50), and the line recall ordering is <strong>unchanged</strong> (<code>Semantic &gt; BM25</code> on all 313 vs. <code>Semantic &gt; BM25</code> on the 50).</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Method</th>
+<th style="text-align:right">File F1 change (subset − pool)</th>
+<th style="text-align:right">Line recall change (subset − pool)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Semantic</td>
+<td style="text-align:right">+0.012</td>
+<td style="text-align:right">-0.036</td>
+</tr>
+<tr>
+<td>BM25</td>
+<td style="text-align:right">+0.019</td>
+<td style="text-align:right">-0.046</td>
+</tr>
+</tbody>
+</table></div>
+<h2>3. Interpretation limits</h2>
+<ul>
+<li><strong>No significance or equivalence claims from overlapping CIs.</strong> Overlapping 95% bootstrap intervals neither establish statistical equivalence between the 50-task subset and the 313-task pool nor act as a formal test of no difference. In addition, the 50 tasks are nested inside the 313-task pool, so the two groups are not independent samples.</li>
+<li><strong>Descriptive check only.</strong> The full 313-task Stage 1 summary (<code>reports/stage1_summary.csv</code>) remains the authoritative basis for comparing Stage 1 retrieval quality.</li>
+</ul>
+<h2>4. Full-precision values and ordering note</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Group</th>
+<th style="text-align:right">n</th>
+<th style="text-align:right">File F1 mean</th>
+<th style="text-align:right">Line recall mean</th>
+<th style="text-align:right">Empty (<code>n_spans == 0</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Semantic</td>
+<td>All 313</td>
+<td style="text-align:right">313</td>
+<td style="text-align:right">0.1998977050</td>
+<td style="text-align:right">0.4849934177</td>
+<td style="text-align:right">0 (0.0%)</td>
+</tr>
+<tr>
+<td>Semantic</td>
+<td>Subset 50</td>
+<td style="text-align:right">50</td>
+<td style="text-align:right">0.2119440479</td>
+<td style="text-align:right">0.4494834196</td>
+<td style="text-align:right">0 (0.0%)</td>
+</tr>
+<tr>
+<td>BM25</td>
+<td>All 313</td>
+<td style="text-align:right">313</td>
+<td style="text-align:right">0.1334536011</td>
+<td style="text-align:right">0.2715715711</td>
+<td style="text-align:right">0 (0.0%)</td>
+</tr>
+<tr>
+<td>BM25</td>
+<td>Subset 50</td>
+<td style="text-align:right">50</td>
+<td style="text-align:right">0.1521833293</td>
+<td style="text-align:right">0.2254873255</td>
+<td style="text-align:right">0 (0.0%)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Bootstrap CIs are computed over rows selected in tracked manifest order (<code>data/pool.jsonl</code>, <code>data/subset50.jsonl</code>; <code>n = 1,000</code>, <code>seed = 0</code>), so estimates and intervals do not depend on input score-file row order.</p>
+<h2>5. Data sources, sample sizes, and reproducibility</h2>
+<ul>
+<li><strong>Score inputs</strong> (for the original experiment, copy from Insomnia <code>ct3316/context-vs-capacity/runs/stage1/full</code> under departmental users scratch into <code>runs/stage1/</code> before re-running):
+<ul>
+<li><code>runs/stage1/semantic.scores.jsonl</code> (<code>n = 313</code> tasks).</li>
+<li><code>runs/stage1/bm25.scores.jsonl</code> (<code>n = 313</code> tasks).</li>
+</ul>
+</li>
+<li><strong>Input manifests:</strong>
+<ul>
+<li>Full pool: <code>data/pool.jsonl</code> (<code>n = 313</code> unique <code>instance_id</code> values).</li>
+<li>Stage 2 subset: <code>data/subset50.jsonl</code> (<code>n = 50</code> unique <code>instance_id</code> values, verified subset of pool).</li>
+</ul>
+</li>
+<li><strong>Reference files (read-only):</strong> <code>scripts/pack_and_score.py</code>, <code>reports/stage1_summary.csv</code>, <code>reports/2026-11-21-team-status.html</code> (Part 4).</li>
+<li><strong>Reproducible command:</strong></li>
+</ul>
+<pre><code class="language-bash">uv run python scripts/compare_stage1_subset.py --scores-dir runs/stage1 --pool data/pool.jsonl --subset data/subset50.jsonl --report reports/stage1_subset50_comparison.md --methods semantic bm25 --n-resamples 1000 --seed 0
+</code></pre>
+</article></details></main></html>
