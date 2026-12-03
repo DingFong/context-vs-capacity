@@ -1,0 +1,263 @@
+"""Stage 2 preparation and W1/W4 RunRecord capture CLI (Decision 0016)."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+from typing import Any, Mapping, Sequence
+
+from cvc.cost import (
+    RunRecord,
+    VllmMetricsSnapshot,
+    estimate_peak_mem_gb,
+    extract_tool_time_s,
+    parse_vllm_metrics,
+    vllm_metrics_delta,
+    write_records,
+)
+from cvc.infra_check import classify_infra_failure
+from cvc.oracle_loc import load_gold_locations, write_oracle_loc_dataset
+from cvc.prompt import load_bundles_by_id, write_prompt_dataset
+from cvc.tasks import load_issues
+
+DEFAULT_BASE_URL = "http://172.17.0.1:8000/v1"
+DEFAULT_MAX_OUTPUT_TOKENS = 4096
+
+SOLVER_MODELS = {
+    "4b": ("Qwen/Qwen3-4B-Instruct-2507", "hermes"),
+    "30b": ("Qwen/Qwen3-Coder-30B-A3B-Instruct-FP8", "qwen3_coder"),
+}
+
+
+def build_llm_config(
+    solver: str,
+    *,
+    base_url: str = DEFAULT_BASE_URL,
+    max_output_tokens: int = DEFAULT_MAX_OUTPUT_TOKENS,
+) -> dict[str, Any]:
+    """Generate an OpenHands LLM config JSON pinned to Decision 0016 settings."""
+    if solver not in SOLVER_MODELS:
+        raise ValueError(f"unknown solver {solver!r}; expected one of {sorted(SOLVER_MODELS)}")
+    model_id, _ = SOLVER_MODELS[solver]
+    return {
+        "model": f"openai/{model_id}",
+        "base_url": base_url,
+        "api_key": "EMPTY",
+        "max_output_tokens": max_output_tokens,
+        "seed": 0,
+    }
+
+
+def _default_serving_config(solver: str, max_output_tokens: int = DEFAULT_MAX_OUTPUT_TOKENS) -> dict[str, Any]:
+    model_id, parser = SOLVER_MODELS[solver]
+    return {
+        "gpu": "L40S",
+        "model": model_id,
+        "dtype": "bfloat16" if solver == "4b" else "fp8",
+        "max_model_len": 65536,
+        "max_num_seqs": 1,
+        "max_output_tokens": max_output_tokens,
+        "tool_call_parser": parser,
+        "vllm_version": "0.10.2",
+        "transformers_constraint": "<5",
+        "seed": 0,
+    }
+
+
+def _extract_openhands_usage(row: Mapping[str, Any]) -> tuple[int, int, int, int]:
+    """Return `(in_tokens, out_tokens, longest_request_tokens, steps)` from OpenHands row."""
+    metrics = row.get("metrics") if isinstance(row.get("metrics"), Mapping) else {}
+    acc = metrics.get("accumulated_token_usage") if isinstance(metrics, Mapping) else None
+    in_tok = int(acc.get("prompt_tokens", 0)) if isinstance(acc, Mapping) else 0
+    out_tok = int(acc.get("completion_tokens", 0)) if isinstance(acc, Mapping) else 0
+
+    longest = 0
+    usages = metrics.get("token_usages") if isinstance(metrics, Mapping) else None
+    if isinstance(usages, list):
+        for u in usages:
+            if isinstance(u, Mapping):
+                tot = int(u.get("prompt_tokens", 0)) + int(u.get("completion_tokens", 0))
+                if tot > longest:
+                    longest = tot
+        if not in_tok and not out_tok:
+            in_tok = sum(int(u.get("prompt_tokens", 0)) for u in usages if isinstance(u, Mapping))
+            out_tok = sum(int(u.get("completion_tokens", 0)) for u in usages if isinstance(u, Mapping))
+    if longest == 0:
+        longest = in_tok + out_tok
+
+    history = row.get("history") or []
+    steps = sum(1 for ev in history if isinstance(ev, Mapping) and "action" in ev)
+    return in_tok, out_tok, longest, steps
+
+
+def _cmd_prepare(args: argparse.Namespace) -> int:
+    issues = load_issues(args.subset)
+    if args.limit is not None:
+        issues = issues[: args.limit]
+    args.out_dir.mkdir(parents=True, exist_ok=True)
+
+    inst_path = args.out_dir / "instances.txt"
+    inst_path.write_text("\n".join(i.original_inst_id for i in issues) + "\n")
+
+    prompts_path = args.out_dir / f"{args.condition}.prompts.jsonl"
+    if args.condition == "tool":
+        n_rows = write_prompt_dataset(issues, prompts_path, bundles_by_id=None, condition="tool")
+    elif args.condition == "oracle-loc":
+        if args.gold_locations is None:
+            raise ValueError("--gold-locations is required for condition=oracle-loc")
+        locs = load_gold_locations(args.gold_locations)
+        n_rows = write_oracle_loc_dataset(issues, locs, prompts_path)
+    else:
+        if args.bundles is None:
+            raise ValueError(f"--bundles is required for condition={args.condition}")
+        bundles = load_bundles_by_id(args.bundles)
+        n_rows = write_prompt_dataset(issues, prompts_path, bundles_by_id=bundles, condition=args.condition)
+
+    for solver, fname in (("4b", "llm_4b_l40s.json"), ("30b", "llm_30b_fp8_l40s.json")):
+        cfg = build_llm_config(solver, base_url=args.base_url, max_output_tokens=args.max_output_tokens)
+        (args.out_dir / fname).write_text(json.dumps(cfg, indent=2) + "\n")
+
+    print(f"prepared {n_rows} tasks for condition={args.condition} in {args.out_dir}")
+    return 0
+
+
+def _cmd_record(args: argparse.Namespace) -> int:
+    rows = [json.loads(line) for line in args.output.read_text().splitlines() if line.strip()]
+    if not rows:
+        raise ValueError(f"no OpenHands rows in {args.output}")
+
+    before: VllmMetricsSnapshot | None = (
+        parse_vllm_metrics(args.metrics_before.read_text()) if args.metrics_before else None
+    )
+    after: VllmMetricsSnapshot | None = (
+        parse_vllm_metrics(args.metrics_after.read_text()) if args.metrics_after else None
+    )
+
+    report_by_id: dict[str, Mapping[str, Any]] = {}
+    if args.report:
+        raw_rep = json.loads(args.report.read_text())
+        if isinstance(raw_rep, Mapping):
+            report_by_id = {k: v for k, v in raw_rep.items() if isinstance(v, Mapping)}
+
+    bundles_by_id = load_bundles_by_id(args.bundles) if args.bundles else {}
+    orig_to_cb = (
+        {i.original_inst_id: i.instance_id for i in load_issues(args.subset)}
+        if args.subset
+        else {}
+    )
+
+    per_task_gpu = 0.0
+    per_task_prefill = 0.0
+    per_task_decode = 0.0
+    per_task_queue = 0.0
+    metrics_reset = False
+    if before is not None and after is not None:
+        try:
+            delta = vllm_metrics_delta(before, after)
+            per_task_gpu = float(delta["gpu_s"]) / len(rows)
+            per_task_prefill = float(delta["prefill_s"]) / len(rows)
+            per_task_decode = float(delta["decode_s"]) / len(rows)
+            per_task_queue = float(delta["queue_s"]) / len(rows)
+        except ValueError:
+            metrics_reset = True
+
+    records: list[RunRecord] = []
+    for row in rows:
+        inst_id = str(row["instance_id"])
+        infra_reason = classify_infra_failure(row, before, after)
+        if metrics_reset and infra_reason is None:
+            infra_reason = "vllm_counter_reset"
+
+        if infra_reason is not None:
+            status = "infra_error"
+            resolved: bool | None = None
+        else:
+            err_text = str(row.get("error") or "")
+            if "max_iterations" in err_text or "max_steps" in err_text:
+                status = "max_steps"
+            elif "timeout" in err_text.lower():
+                status = "timeout"
+            elif err_text:
+                status = "crash"
+            else:
+                status = "ok"
+            rep = report_by_id.get(inst_id)
+            resolved = bool(rep["resolved"]) if rep is not None and "resolved" in rep else None
+
+        in_tok, out_tok, longest, steps = _extract_openhands_usage(row)
+        tool_s = extract_tool_time_s(row.get("history") or [])
+        peak_mem = estimate_peak_mem_gb(args.solver, longest)
+
+        bundle = bundles_by_id.get(inst_id) or bundles_by_id.get(orig_to_cb.get(inst_id, ""))
+        retrieval_gpu_s = bundle.gpu_s if bundle is not None else 0.0
+        bundle_tokens = bundle.n_tokens if bundle is not None else 0
+
+        records.append(
+            RunRecord(
+                instance_id=inst_id,
+                solver=args.solver,
+                condition=args.condition,
+                resolved=resolved,
+                status=status,
+                gpu_s=per_task_gpu,
+                wall_s=args.wall_s / len(rows),
+                setup_s=args.setup_s / len(rows),
+                in_tokens=in_tok,
+                out_tokens=out_tok,
+                steps=steps,
+                peak_mem_gb=peak_mem,
+                retrieval_gpu_s=retrieval_gpu_s,
+                bundle_tokens=bundle_tokens,
+                longest_request_tokens=longest,
+                tool_time_s=tool_s,
+                prefill_gpu_s=per_task_prefill,
+                decode_gpu_s=per_task_decode,
+                queue_s=per_task_queue,
+                serving_config=_default_serving_config(args.solver),
+            )
+        )
+
+    write_records(args.out, records)
+    print(f"wrote {len(records)} RunRecord(s) to {args.out}")
+    return 0
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(description="Stage 2 preparation and RunRecord capture CLI.")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    prep = sub.add_parser("prepare", help="Generate prompt JSONL, instances.txt, and L40S LLM configs.")
+    prep.add_argument("--subset", type=Path, default=Path("data/subset50.jsonl"))
+    prep.add_argument("--condition", required=True, choices=["tool", "semantic", "codescout", "bm25", "oracle", "oracle-loc"])
+    prep.add_argument("--bundles", type=Path, default=None, help="Stage 1 *.bundles.jsonl for bundle conditions")
+    prep.add_argument("--gold-locations", type=Path, default=None, help="Gold locations JSONL for oracle-loc")
+    prep.add_argument("--limit", type=int, default=None, help="Limit tasks (e.g. 5 for Gate G3 pilot)")
+    prep.add_argument("--base-url", default=DEFAULT_BASE_URL)
+    prep.add_argument("--max-output-tokens", type=int, default=DEFAULT_MAX_OUTPUT_TOKENS)
+    prep.add_argument("--out-dir", type=Path, required=True)
+
+    rec = sub.add_parser("record", help="Build W1 RunRecord JSONL from OpenHands output and vLLM /metrics.")
+    rec.add_argument("--output", type=Path, required=True, help="OpenHands output.jsonl")
+    rec.add_argument("--solver", required=True, choices=["4b", "30b"])
+    rec.add_argument("--condition", required=True)
+    rec.add_argument("--wall-s", type=float, required=True, help="End-to-end wall seconds for this run")
+    rec.add_argument("--setup-s", type=float, default=0.0, help="VM / container setup seconds")
+    rec.add_argument("--metrics-before", type=Path, default=None, help="Saved vLLM /metrics before task")
+    rec.add_argument("--metrics-after", type=Path, default=None, help="Saved vLLM /metrics after task")
+    rec.add_argument("--report", type=Path, default=None, help="Official SWE-bench evaluation report JSON")
+    rec.add_argument("--bundles", type=Path, default=None, help="Optional Stage 1 *.bundles.jsonl for retrieval_gpu_s")
+    rec.add_argument("--subset", type=Path, default=None, help="Optional subset JSONL to map original_inst_id -> ContextBench id")
+    rec.add_argument("--out", type=Path, required=True, help="Destination RunRecord JSONL")
+    return p
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = _build_parser().parse_args(argv)
+    if args.cmd == "prepare":
+        return _cmd_prepare(args)
+    return _cmd_record(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
