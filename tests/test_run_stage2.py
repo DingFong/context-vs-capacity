@@ -161,3 +161,87 @@ def test_record_builds_run_record_from_openhands_metrics_and_report(tmp_path: Pa
     assert r.steps == 2
     assert r.serving_config["gpu"] == "L40S"
     assert r.serving_config["max_output_tokens"] == 4096
+
+
+def test_record_official_summary_by_task_and_infra_precedence(tmp_path):
+    outcomes = {
+        "resolved_ids": ["solved", "dropped"],
+        "unresolved_ids": ["failed"],
+        "empty_patch_ids": ["empty"],
+    }
+    log = tmp_path / "output.jsonl"
+    rows = [{"instance_id": name, "history": [{"action": "read"}]} for name in
+            ("solved", "failed", "empty", "dropped")]
+    rows[-1]["history"].append({
+        "kind": "ConversationErrorEvent", "source": "environment",
+        "code": "LLM_SERVICE_UNAVAILABLE", "detail": "litellm.APIConnectionError",
+    })
+    log.write_text("".join(json.dumps(row) + "\n" for row in rows))
+    report = tmp_path / "aggregate.json"
+    report.write_text(json.dumps(outcomes))
+    out = tmp_path / "records.jsonl"
+    _load_module().main(["record", "--output", str(log), "--solver", "4b",
+                         "--condition", "tool", "--wall-s", "20",
+                         "--report", str(report), "--out", str(out)])
+    assert {r.instance_id: r.resolved for r in load_records(out)} == {
+        "solved": True, "failed": False, "empty": False, "dropped": None,
+    }
+
+
+@pytest.mark.parametrize("report", [
+    {"resolved_ids": [], "unresolved_ids": [], "error_ids": ["task"]},
+    {"resolved_ids": [], "unresolved_ids": [], "incomplete_ids": ["task"]},
+    {"resolved_ids": ["other"], "unresolved_ids": []},
+    {"resolved_ids": ["task"], "unresolved_ids": ["task"]},
+    {"resolved_ids": "task", "unresolved_ids": []},
+    {"task": {"resolved": "false"}},
+    {"task": {"resolved": False, "error": "Modal client closed"}},
+])
+def test_record_rejects_missing_or_ambiguous_score(tmp_path, report):
+    log = tmp_path / "output.jsonl"
+    log.write_text(json.dumps({"instance_id": "task", "history": [{"action": "read"}]}))
+    score = tmp_path / "report.json"
+    score.write_text(json.dumps(report))
+    out = tmp_path / "records.jsonl"
+    with pytest.raises(ValueError):
+        _load_module().main(["record", "--output", str(log), "--solver", "4b",
+                             "--condition", "tool", "--wall-s", "10",
+                             "--report", str(score), "--out", str(out)])
+    assert not out.exists()
+
+
+def test_record_checks_the_prepared_issue_against_the_captured_instruction(tmp_path):
+    mod = _load_module()
+    text = "<seed_context>\nexample.py:5\n</seed_context>\n\nFix rounding."
+    prompts = tmp_path / "oracle.prompts.jsonl"
+    prompts.write_text(json.dumps({"instance_id": "task", "condition": "oracle",
+                                  "problem_statement": text}))
+    output = tmp_path / "output.jsonl"
+    out = tmp_path / "records.jsonl"
+    argv = ["record", "--output", str(output), "--solver", "4b", "--condition", "oracle",
+            "--wall-s", "2", "--prompts", str(prompts), "--out", str(out)]
+    for actual in ("Fix rounding.", text):
+        output.write_text(json.dumps({"instance_id": "task", "history": [{"action": "read"}],
+                                      "instruction": f"Intro\n<issue_description>\n{actual}\n</issue_description>\nEnd"}))
+        if actual != text:
+            with pytest.raises(ValueError, match="instruction"):
+                mod.main(argv)
+            assert not out.exists()
+        else:
+            assert mod.main(argv) == 0
+    assert load_records(out)[0].condition == "oracle"
+
+
+def test_native_stats_keep_the_largest_turn_not_the_sum_or_last_turn():
+    history: list[dict[str, object]] = [
+        {"kind": "ConversationStateUpdateEvent", "key": "stats", "value": None},
+        {"kind": "ConversationStateUpdateEvent", "key": "stats", "value": {}},
+    ]
+    for prompt, completion, turn in [(700, 100, 800), (1900, 140, 1240), (2100, 160, 220)]:
+        usage = {"prompt_tokens": prompt, "completion_tokens": completion, "per_turn_token": turn}
+        history.append({
+            "kind": "ConversationStateUpdateEvent", "key": "stats",
+            "value": {"usage_to_metrics": {"default": {"accumulated_token_usage": usage}}},
+        })
+    row = {"history": history, "metrics": {"accumulated_token_usage": usage}}
+    assert _load_module()._extract_openhands_usage(row)[:3] == (2100, 160, 1240)

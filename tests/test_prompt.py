@@ -122,3 +122,10 @@ def test_load_bundles_by_id_rejects_duplicates(tmp_path: Path) -> None:
     dup_path.write_text(f"{line}\n{line}\n")
     with pytest.raises(ValueError, match="duplicate instance_id"):
         load_bundles_by_id(dup_path)
+
+
+@pytest.mark.parametrize("bundle", [_bundle("bm25"), _bundle("oracle", spans=[])])
+def test_oracle_requires_a_nonempty_gold_bundle(bundle):
+    issue = _issue(1)
+    with pytest.raises(ValueError, match="oracle"):
+        build_prompt_rows([issue], {issue.instance_id: bundle}, condition="oracle")

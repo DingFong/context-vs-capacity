@@ -40,6 +40,20 @@ def test_rejects_tunnel_drop_and_vllm_reset() -> None:
     assert classify_infra_failure(ok_row, before, before) == "zero_vllm_requests"
 
 
+def test_rejects_sdk_service_unavailable_event_with_no_top_level_error() -> None:
+    # Observed in the December 8 H6 tunnel-drop trajectory.
+    row = {
+        "error": None,
+        "history": [{
+            "kind": "ConversationErrorEvent",
+            "source": "environment",
+            "code": "LLMServiceUnavailableError",
+            "detail": "litellm.InternalServerError: InternalServerError: OpenAIException - Connection error.",
+        }],
+    }
+    assert classify_infra_failure(row) == "infra_error:ServiceUnavailableError"
+
+
 def test_accepts_normal_unresolved_and_max_steps_runs() -> None:
     empty_patch_ok = {
         "instance_id": "sympy__sympy-15875",

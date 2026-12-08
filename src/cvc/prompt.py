@@ -73,6 +73,10 @@ def build_prompt_rows(
     rows: list[dict[str, object]] = []
     for issue in issues:
         bundle = bundles_by_id[issue.instance_id] if bundles_by_id is not None else None
+        if bundle is not None and bundle.method != condition:
+            raise ValueError(f"{issue.instance_id}: expected {condition} bundle, got {bundle.method}")
+        if condition == "oracle" and (bundle is None or not bundle.spans):
+            raise ValueError(f"{issue.instance_id}: oracle requires gold context")
         rows.append(
             {
                 "instance_id": issue.original_inst_id,
