@@ -15,9 +15,9 @@ if ! command -v uv >/dev/null; then
 fi
 if [ ! -x "$CVC_SCRATCH/envs/vllm/bin/vllm" ]; then
   uv venv "$CVC_SCRATCH/envs/vllm" --python 3.12 --managed-python
-  uv pip install --python "$CVC_SCRATCH/envs/vllm/bin/python" "vllm==$VLLM_VERSION"
+  uv pip install --python "$CVC_SCRATCH/envs/vllm/bin/python" "vllm==$VLLM_VERSION" "transformers<5"
 fi
-"$CVC_SCRATCH/envs/vllm/bin/python" -c "import vllm, torch; print('vllm', vllm.__version__, 'torch', torch.__version__)"
+"$CVC_SCRATCH/envs/vllm/bin/python" -c "import vllm, torch, transformers; print('vllm', vllm.__version__, 'torch', torch.__version__, 'transformers', transformers.__version__)"
 # MODELS="Qwen/Qwen3-4B-Instruct-2507 Qwen/Qwen3-Coder-30B-A3B-Instruct-FP8" for test H4.
 for M in ${MODELS:-Qwen/Qwen3-4B-Instruct-2507}; do
   "$CVC_SCRATCH/envs/vllm/bin/hf" download "$M" >/dev/null \

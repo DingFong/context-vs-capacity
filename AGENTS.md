@@ -16,8 +16,9 @@ Codex reads this file directly; Claude Code reads it through `CLAUDE.md`. Humans
   - 0012 Stage 2 = 4B-only cost study (tool, semantic, CodeScout, oracle, BM25 if time; no RepoMap) + one 30B FP8 `tool` reference; metrics split into must-have (P0) and nice-to-have (P1); E1 keeps 4B `oracle-loc` (50 runs)
   - 0013 The 30B also runs with the best 4B bundle (rule fixed before the 4B grid), same tasks as 30B `tool`, only if the budget pilot allows
   - 0014 Stage 2 fits one 48 GB GPU (L40S preferred): 4B BF16 + 30B FP8, 64K context, no 30B BF16 run (FP8 checked against CodeScout's published 45.2%)
-  - 0015 (proposed) If H1/H3 fail and no GCP G4 by 2026-11-22: Stage 2 = 4B only on GCP L4; 30B only as the published 45.2%
-  - 0017 Re-time all four retrieval methods on all 313 tasks on the chosen card (quality and bundles stay from Stage 1); semantic index build counts per task; W1 splits run time into solver GPU / VM tool / other (0016, still unwritten, picks the card)
+  - 0015 (proposed; superseded by 0016) If H1/H3 fail and no GCP G4 by 2026-11-22: Stage 2 = 4B only on GCP L4; 30B only as the published 45.2%
+  - 0016 Timed GPU = Insomnia L40S 46 GB + GCP CPU VM via tunnel; vLLM 0.10.2 / transformers<5 / 64K ctx / max_output_tokens 4096; measurement rules fixed (supersedes 0015)
+  - 0017 Re-time all four retrieval methods on all 313 tasks on the chosen card (quality and bundles stay from Stage 1); semantic index build counts per task; W1 splits run time into solver GPU / VM tool / other (card picked in 0016: Insomnia L40S)
 - **Context methods** (`src/cvc/methods/<name>.py`): implement only `retrieve(issue, repo)` and follow the file's docstring. Read only the `IssueInput` and the checked-out repo, never gold context, patches or tests. Return ranked, unbounded, repo-relative line ranges; do not truncate to the budget. When the pre-written tests in `tests/methods/test_<name>.py` report `XPASS(strict)`, delete their `pending` marker.
 - **Tests:** `uv run pytest` must stay green (network tests: `uv run pytest -m network`). Write a failing test before new behaviour.
 - **Progress:** append one line per finished task to `reports/PROGRESS.md` (task, commit, test command, result) and close the task's GitHub issue.

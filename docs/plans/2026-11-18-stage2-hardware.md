@@ -122,10 +122,10 @@ Do the same timing with the 4B on the same card. Post per card: loads or not (wi
 ## Results
 | # | Date | Who | Result |
 |---|---|---|---|
-| H1 | | | |
-| H2 | | | |
-| H3 | | | |
-| H4 | | | |
+| H1 | 2026-11-19 | Siri (`heysiridu`) | Pass. `ins081` (RTX A6000) outbound SSH to github.com:22 and compute→login :22 open; queue wait 7 s; 6 H100s busy ([#33](https://github.com/DingFong/context-vs-capacity/issues/33#issuecomment-7022276508)). |
+| H2 | 2026-11-23 | Siri (`heysiridu`) | Pass. L40S (`ins063`, job `14073363`): 4B BF16 7.6065 GiB (8.85 s), KV cache 31.70 GiB / 3.52x concurrency at 65,536 tokens; recorded `vllm:request_*` and cache metrics ([#33](https://github.com/DingFong/context-vs-capacity/issues/33#issuecomment-7119886850)). |
+| H3 | 2026-12-01 | Byeolah (`Byeolah-Kwon`) | Pass. L40 (`ins037`, job `14222419`) + `cvc-dev-cpu` (`n2-standard-8`): `sympy__sympy-15875` (`g1-split-model`) completed 1, resolved 0, empty 0, errors 0 (~7 min infer, 82 s score). Notes: pin `transformers<5`, set `max_output_tokens: 4096`, run `swebench-infer` from `~/benchmarks` ([#33](https://github.com/DingFong/context-vs-capacity/issues/33#issuecomment-7332401962)). |
+| H4 | 2026-12-02 | Ting-Feng (`th3192`) | Pass (L40S chosen for 0016). L40S (`ins059`): 30B FP8 `29.10 GiB`, `10.36 GiB` KV, `1.73x`, `qwen3_coder` parsed, 500 tok `6.01s`/`5.51s` (14m wait); 4B `7.61 GiB`, `32.18 GiB` KV, `3.58x`, `6.68s`/`6.66s` (30s wait). A6000 (`ins088`/`094`): 59–100m wait + Marlin non-native FP8 warning. H100: cancelled after >5m `PD` ([#33](https://github.com/DingFong/context-vs-capacity/issues/33#issuecomment-7363383374)). |
 | H5 | | | |
 | H6 | | | |
 | H7 | | | |
