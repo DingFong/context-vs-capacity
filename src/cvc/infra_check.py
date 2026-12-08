@@ -31,6 +31,12 @@ def _iter_error_texts(row: Mapping[str, Any]) -> list[str]:
     for ev in row.get("history") or []:
         if not isinstance(ev, Mapping):
             continue
+        if ev.get("kind") == "ConversationErrorEvent":
+            if ev.get("code") in ("LLM_SERVICE_UNAVAILABLE", "LLMServiceUnavailableError"):
+                texts.append("ServiceUnavailableError")
+            detail = ev.get("detail")
+            if isinstance(detail, str):
+                texts.append(detail)
         if ev.get("observation") == "error" or ev.get("source") == "environment":
             for key in ("content", "message", "error"):
                 val = ev.get(key)
