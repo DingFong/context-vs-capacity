@@ -99,3 +99,65 @@ def test_build_and_write_oracle_loc_dataset_checks_coverage(tmp_path: Path) -> N
     assert written[0]["n_locations"] == 1
     assert written[0]["problem_statement"].endswith(i1.problem_statement)
     assert written[1]["instance_id"] == "django__django-10097"
+
+
+def test_load_gold_locations_parses_real_locagent_file_changes_schema(tmp_path: Path) -> None:
+    path = tmp_path / "locagent.jsonl"
+    rows = [
+        {
+            "instance_id": "django__django-12419",
+            "file_changes": [
+                {
+                    "file": "django/conf/global_settings.py",
+                    "changes": {
+                        "added_entities": None,
+                        "added_modules": None,
+                        "edited_entities": None,
+                        "edited_modules": None,
+                    },
+                }
+            ],
+        },
+        {
+            "instance_id": "pytest-dev__pytest-7432",
+            "file_changes": [
+                {
+                    "file": "src/_pytest/skipping.py",
+                    "changes": {
+                        "edited_entities": ["src/_pytest/skipping.py:pytest_runtest_makereport"],
+                        "edited_modules": ["src/_pytest/skipping.py:pytest_runtest_makereport"],
+                    },
+                }
+            ],
+        },
+        {
+            "instance_id": "sympy__sympy-15875",
+            "file_changes": [
+                {
+                    "file": "sympy/core/add.py",
+                    "changes": {
+                        "edited_entities": ["sympy/core/add.py:Add._eval_is_zero"],
+                        "edited_modules": ["sympy/core/add.py:Add"],
+                    },
+                }
+            ],
+        },
+    ]
+    path.write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+
+    loaded = load_gold_locations(path)
+    assert loaded["django__django-12419"] == [
+        {"file": "django/conf/global_settings.py", "class_name": "", "function_name": ""}
+    ]
+    assert loaded["pytest-dev__pytest-7432"] == [
+        {"file": "src/_pytest/skipping.py", "class_name": "", "function_name": "pytest_runtest_makereport"}
+    ]
+    assert loaded["sympy__sympy-15875"] == [
+        {"file": "sympy/core/add.py", "class_name": "Add", "function_name": "_eval_is_zero"}
+    ]
+
+
+def test_build_oracle_loc_rows_rejects_empty_locations() -> None:
+    issue = _issue("sympy__sympy-15875")
+    with pytest.raises(ValueError, match="oracle-loc requires"):
+        build_oracle_loc_rows([issue], {"sympy__sympy-15875": []})

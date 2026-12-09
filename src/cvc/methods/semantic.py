@@ -77,6 +77,8 @@ def _get_index(issue: IssueInput, repo: Path):
     model = _get_model()
     chunks = list(_iter_chunks(repo))
     embeddings, seconds = _encode(model, [c[3] for c in chunks]) if chunks else (np.zeros((0, 1)), 0.0)
+    # All 313 pool tasks have distinct (repo, base_commit); keep only the latest entry to bound RAM.
+    _index_cache.clear()
     _index_cache[key] = (chunks, embeddings)
     return chunks, embeddings, seconds
 
@@ -103,4 +105,10 @@ def retrieve(issue: IssueInput, repo: Path) -> list[dict]:
     return (spans, index_s + query_s) if on_gpu else spans
 
 if __name__ == "__main__":
+    import sys
+
+    # Decision 0017: time model loading once separately so it is not charged to task #1's latency_s.
+    t0 = time.perf_counter()
+    _get_model()
+    print(f"semantic model_load_s={time.perf_counter() - t0:.2f}", file=sys.stderr, flush=True)
     run_method(retrieve)

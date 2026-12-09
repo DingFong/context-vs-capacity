@@ -56,22 +56,29 @@ This writes `instances.txt`, `<condition>.prompts.jsonl`, `llm_4b_l40s.json`, an
 
 ## 3. Run one task with W1 `/metrics` capture + W4 infra check
 
-The pinned OpenHands fork (`7cf83b8`) reads a local JSONL file through `--dataset`. For inference, pass the file produced by `prepare` for that condition. The official scorer still uses SWE-bench Verified. Start in the project root on the VM in Bash. Set `CONDITION` to `tool` or `oracle` and `INST` to one ID from that condition's `instances.txt`. Run one task at a time and retain each attempt directory.
+The pinned OpenHands fork (`7cf83b8`) reads a local JSONL file through `--dataset`. For inference, pass the file produced by `prepare` for that condition. The official scorer still uses SWE-bench Verified. Start in the project root on the VM in Bash. Set `SOLVER` to `4b` or `30b`, `CONDITION` to `tool`, `oracle-loc`, `semantic`, `codescout`, `oracle`, or `bm25`, and `INST` to one ID from that condition's `instances.txt`. Run one task at a time and retain each attempt directory.
 
 ```bash
 set -euo pipefail
 CVC_REPO=$PWD
-: "${CONDITION:?set to tool or oracle}" "${INST:?set to a prepared SWE-bench instance ID}"
-RUN_DIR="$CVC_REPO/runs/g3/$CONDITION"
+SOLVER="${SOLVER:-4b}"
+RUN_ROOT="${RUN_ROOT:-$CVC_REPO/runs/stage2}"
+: "${CONDITION:?set to tool, oracle-loc, semantic, codescout, oracle, or bm25}" "${INST:?set to a prepared SWE-bench instance ID}"
+RUN_DIR="$RUN_ROOT/$CONDITION"
 PROMPTS="$RUN_DIR/$CONDITION.prompts.jsonl"
+LLM_CFG="$RUN_DIR/llm_4b_l40s.json"
+if [[ "$SOLVER" == 30b ]]; then
+  LLM_CFG="$RUN_DIR/llm_30b_fp8_l40s.json"
+fi
 test -s "$PROMPTS"
+test -s "$LLM_CFG"
 grep -Fxq -- "$INST" "$RUN_DIR/instances.txt"
 ATTEMPT=$(mktemp -d "$RUN_DIR/$INST.XXXXXX")
 printf '%s\n' "$INST" > "$ATTEMPT/one_instance.txt"
 
 curl -fsS http://172.17.0.1:8000/metrics > "$ATTEMPT/before.prom"
 T0=$(date +%s)
-(cd ~/benchmarks && uv run swebench-infer "$RUN_DIR/llm_4b_l40s.json" \
+(cd ~/benchmarks && uv run swebench-infer "$LLM_CFG" \
   --dataset "$PROMPTS" --split test --select "$ATTEMPT/one_instance.txt" \
   --num-workers 1 --max-attempts 1 --max-retries 0 --output-dir "$ATTEMPT/infer" \
   --max-iterations 100 --workspace docker)
@@ -85,22 +92,24 @@ OUT_JSONL=${outputs[0]}
 uv run python -m cvc.infra_check "$OUT_JSONL" --instances "$ATTEMPT/one_instance.txt"
 
 (cd ~/benchmarks && uv run swebench-eval "$OUT_JSONL" --skip-evaluation \
-  --model-name 4b --output-file "$ATTEMPT/predictions.jsonl")
+  --model-name "$SOLVER" --output-file "$ATTEMPT/predictions.jsonl")
 (cd "$ATTEMPT" && "$HOME/benchmarks/.venv/bin/python" -m swebench.harness.run_evaluation \
   --dataset_name princeton-nlp/SWE-bench_Verified --instance_ids "$INST" \
-  --predictions_path predictions.jsonl --max_workers 1 --run_id g3)
+  --predictions_path predictions.jsonl --max_workers 1 --run_id stage2)
 
 # SETUP_S is the measured share of billed VM time outside inference for this task.
 : "${SETUP_S:?set the measured non-inference billed seconds for this task}"
 bundle_args=()
-if [[ "$CONDITION" == oracle ]]; then
-  bundle_args=(--bundles "$CVC_REPO/runs/stage1/oracle.bundles.jsonl")
-fi
+case "$CONDITION" in
+  oracle|semantic|codescout|bm25)
+    bundle_args=(--bundles "$CVC_REPO/runs/stage1/${CONDITION}.bundles.jsonl")
+    ;;
+esac
 uv run python scripts/run_stage2.py record \
-  --output "$OUT_JSONL" --solver 4b --condition "$CONDITION" \
+  --output "$OUT_JSONL" --solver "$SOLVER" --condition "$CONDITION" \
   --wall-s "$WALL_S" --setup-s "$SETUP_S" --prompts "$PROMPTS" \
   --metrics-before "$ATTEMPT/before.prom" --metrics-after "$ATTEMPT/after.prom" \
-  --report "$ATTEMPT/4b.g3.json" --subset data/subset50.jsonl "${bundle_args[@]}" \
+  --report "$ATTEMPT/${SOLVER}.stage2.json" --subset data/subset50.jsonl "${bundle_args[@]}" \
   --out "$ATTEMPT/record.jsonl"
 ```
 

@@ -45,7 +45,8 @@ def tasks_from_rows(rows: Iterable[dict]) -> list[Task]:
     tasks = []
     for r in rows:
         gold = [
-            Span(norm_path(g["file"]), g["start_line"], g["end_line"], g["content"])
+            # Ignore ContextBench's noisy `content` field (spec §4.2 / docs/data.md); ranges only.
+            Span(norm_path(g["file"]), g["start_line"], g["end_line"])
             for g in json.loads(r["gold_context"])
         ]
         if not gold:

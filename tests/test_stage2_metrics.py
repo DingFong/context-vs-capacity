@@ -96,3 +96,34 @@ def test_classify_failure_type_all_five_categories() -> None:
         classify_failure_type(resolved=False, patch="diff --git a/x b/x\n", patch_applied=True, file_f1=0.5)
         == "right_file_wrong_fix"
     )
+    # Hitting step/context limit before writing a patch should still report step_or_context_limit.
+    assert (
+        classify_failure_type(
+            resolved=False, patch="", patch_applied=False, file_f1=0.0, status="context_limit"
+        )
+        == "step_or_context_limit"
+    )
+
+
+def test_extract_patch_locations_ignores_unmodified_trailing_function_def() -> None:
+    # Real Dec 8 4B oracle patch on sympy__sympy-15875: `_eval_is_odd` is trailing context only.
+    patch = """diff --git a/sympy/core/add.py b/sympy/core/add.py
+--- a/sympy/core/add.py
++++ b/sympy/core/add.py
+@@ -563,7 +563,7 @@ def _eval_is_zero(self):
+             if im and not im_or_z:
+                 return False
+         if b.is_zero is False:
+-            return False
++            return None
+
+     def _eval_is_odd(self):
+         l = [f for f in self.args if not (f.is_even is True)]
+"""
+    files, funcs = extract_patch_locations(patch)
+    assert files == {"sympy/core/add.py"}
+    assert funcs == {"sympy/core/add.py:_eval_is_zero"}
+    scores = patch_location_f1(
+        patch, [{"file": "sympy/core/add.py", "class_name": "Add", "function_name": "_eval_is_zero"}]
+    )
+    assert scores == {"file_f1": 1.0, "function_f1": 1.0}
