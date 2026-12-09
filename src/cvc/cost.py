@@ -174,8 +174,9 @@ def extract_tool_time_s(events: Iterable[Mapping[str, object]]) -> float:
                 continue
             if ev.get("observation") == "agent_state_changed":
                 continue
-            if "cause" in ev and ev.get("cause") is not None:
-                start = action_ts_by_id.pop(ev["cause"], None)
+            ref_id = ev.get("action_id") if ev.get("action_id") is not None else ev.get("cause")
+            if ref_id is not None:
+                start = action_ts_by_id.pop(ref_id, None)
             else:
                 start = last_action_ts
             if start is not None and ts >= start:
@@ -256,6 +257,8 @@ def aggregate(records: Sequence[RunRecord]) -> dict[str, object]:
         "mean_other_time_s": total_other_s / n_tasks if n_tasks else 0.0,
         "mean_mem_time_gpu_gb_s": total_mem_gpu / n_tasks if n_tasks else 0.0,
         "mean_mem_time_wall_gb_s": total_mem_wall / n_tasks if n_tasks else 0.0,
+        "mem_time_gpu_gb_s_per_resolved_task": total_mem_gpu / n_resolved if n_resolved else math.inf,
+        "mem_time_wall_gb_s_per_resolved_task": total_mem_wall / n_resolved if n_resolved else math.inf,
     }
 
 

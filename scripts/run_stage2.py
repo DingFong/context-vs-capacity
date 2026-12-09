@@ -16,7 +16,7 @@ from cvc.cost import (
     vllm_metrics_delta,
     write_records,
 )
-from cvc.infra_check import classify_infra_failure
+from cvc.infra_check import classify_infra_failure, iter_error_texts
 from cvc.oracle_loc import load_gold_locations, write_oracle_loc_dataset
 from cvc.prompt import load_bundles_by_id, write_prompt_dataset
 from cvc.tasks import load_issues
@@ -237,12 +237,15 @@ def _cmd_record(args: argparse.Namespace) -> int:
                 issue_block = f"\n<issue_description>\n{statements[inst_id]}\n</issue_description>\n"
                 if issue_block not in (row.get("instruction") or ""):
                     raise ValueError(f"captured instruction differs from {args.condition} prompt for {inst_id}")
-            err_text = str(row.get("error") or "")
-            if "max_iterations" in err_text or "max_steps" in err_text:
+            err_parts = iter_error_texts(row)
+            err_lower = "\n".join(err_parts).lower()
+            if "max_iterations" in err_lower or "max_steps" in err_lower:
                 status = "max_steps"
-            elif "timeout" in err_text.lower():
+            elif any(k in err_lower for k in ("context_length", "context window", "context_window", "contextwindowexceeded", "maximum context")):
+                status = "context_limit"
+            elif "timeout" in err_lower:
                 status = "timeout"
-            elif err_text:
+            elif err_parts:
                 status = "crash"
             else:
                 status = "ok"
@@ -255,6 +258,11 @@ def _cmd_record(args: argparse.Namespace) -> int:
         peak_mem = estimate_peak_mem_gb(args.solver, longest)
 
         bundle = bundles_by_id.get(inst_id) or bundles_by_id.get(orig_to_cb.get(inst_id, ""))
+        if args.bundles and bundle is None and infra_reason is None:
+            raise ValueError(
+                f"no bundle found for {inst_id!r} in {args.bundles} "
+                "(pass --subset if bundles use ContextBench IDs)"
+            )
         retrieval_gpu_s = bundle.gpu_s if bundle is not None else 0.0
         bundle_tokens = bundle.n_tokens if bundle is not None else 0
 

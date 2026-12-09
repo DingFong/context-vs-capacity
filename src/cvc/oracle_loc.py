@@ -24,31 +24,82 @@ def _normalize_location(loc: Mapping[str, Any]) -> dict[str, str]:
     return {"file": file, "class_name": class_name, "function_name": function_name}
 
 
+def _parse_symbol_entry(entry: str, fallback_file: str = "") -> dict[str, str] | None:
+    """Parse `'path/to/file.py:Class.method'` or `'path/to/file.py:func'` into a location dict."""
+    if ":" in entry:
+        file_part, sym = entry.split(":", 1)
+        file_norm = norm_path(file_part.strip())
+    elif fallback_file:
+        file_norm, sym = norm_path(fallback_file.strip()), entry
+    else:
+        return None
+    if not file_norm or file_norm == ".":
+        return None
+    sym = sym.strip()
+    if "." in sym:
+        cls, fn = sym.rsplit(".", 1)
+    else:
+        cls, fn = "", sym
+    return {"file": file_norm, "class_name": cls, "function_name": fn}
+
+
 def _parse_locagent_row(row: Mapping[str, Any]) -> list[dict[str, str]]:
-    """Normalize either CodeScout `locations` lists or `SWE-bench_Verified-locagent` fields."""
+    """Normalize CodeScout `locations` or `SWE-bench_Verified-locagent` (`file_changes` / legacy) rows."""
     if isinstance(row.get("locations"), list):
         return [_normalize_location(item) for item in row["locations"] if item.get("file")]
 
     out: list[dict[str, str]] = []
+    seen: set[tuple[str, str, str]] = set()
+
+    def _add(loc: dict[str, str]) -> None:
+        key = (loc["file"], loc["class_name"], loc["function_name"])
+        if key not in seen and loc["file"] and loc["file"] != ".":
+            seen.add(key)
+            out.append(loc)
+
+    # Real Hugging Face `OpenHands/SWE-bench_Verified-locagent` schema: `file_changes`.
+    if isinstance(row.get("file_changes"), list):
+        for fc in row["file_changes"]:
+            if not isinstance(fc, Mapping):
+                continue
+            file_norm = norm_path(str(fc.get("file") or "").strip())
+            if not file_norm or file_norm == ".":
+                continue
+            changes = fc.get("changes") if isinstance(fc.get("changes"), Mapping) else {}
+            added_for_file = 0
+            for key in ("edited_entities", "added_entities"):
+                for entry in changes.get(key) or []:
+                    if isinstance(entry, str):
+                        parsed = _parse_symbol_entry(entry, fallback_file=file_norm)
+                        if parsed is not None:
+                            _add(parsed)
+                            added_for_file += 1
+            if added_for_file == 0:
+                for key in ("edited_modules", "added_modules"):
+                    for entry in changes.get(key) or []:
+                        if isinstance(entry, str):
+                            parsed = _parse_symbol_entry(entry, fallback_file=file_norm)
+                            if parsed is not None:
+                                _add(parsed)
+                                added_for_file += 1
+            if added_for_file == 0:
+                _add({"file": file_norm, "class_name": "", "function_name": ""})
+        return out
+
     seen_files: set[str] = set()
     for entry in row.get("edited_functions") or []:
         if not isinstance(entry, str) or ":" not in entry:
             continue
-        file_part, sym = entry.split(":", 1)
-        file_norm = norm_path(file_part.strip())
-        seen_files.add(file_norm)
-        sym = sym.strip()
-        if "." in sym:
-            cls, fn = sym.rsplit(".", 1)
-        else:
-            cls, fn = "", sym
-        out.append({"file": file_norm, "class_name": cls, "function_name": fn})
+        parsed = _parse_symbol_entry(entry)
+        if parsed is not None:
+            seen_files.add(parsed["file"])
+            _add(parsed)
 
     for file_entry in row.get("edited_files") or []:
         file_norm = norm_path(str(file_entry).strip())
         if file_norm and file_norm not in seen_files:
             seen_files.add(file_norm)
-            out.append({"file": file_norm, "class_name": "", "function_name": ""})
+            _add({"file": file_norm, "class_name": "", "function_name": ""})
     return out
 
 
@@ -118,6 +169,9 @@ def build_oracle_loc_rows(
     rows: list[dict[str, object]] = []
     for issue in issues:
         locs = locations_by_id.get(issue.original_inst_id, locations_by_id.get(issue.instance_id, ()))
+        block = format_oracle_loc_block(locs)
+        if not block:
+            raise ValueError(f"{issue.original_inst_id}: oracle-loc requires at least one gold location")
         rows.append(
             {
                 "instance_id": issue.original_inst_id,
@@ -126,7 +180,7 @@ def build_oracle_loc_rows(
                 "base_commit": issue.base_commit,
                 "condition": "oracle-loc",
                 "n_locations": len(locs),
-                "problem_statement": format_oracle_loc_prompt(issue.problem_statement, locs),
+                "problem_statement": f"{block}{issue.problem_statement}",
             }
         )
     return rows

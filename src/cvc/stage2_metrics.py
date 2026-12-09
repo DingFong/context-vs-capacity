@@ -50,17 +50,19 @@ def extract_patch_locations(patch: str) -> tuple[set[str], set[str]]:
         m_hunk = _HUNK_HEADER_RE.match(raw)
         if m_hunk:
             m_def = _DEF_RE.search(m_hunk.group(1))
-            if m_def:
-                cur_func = m_def.group(1)
-                funcs.add(f"{cur_file}:{cur_func}")
-            else:
-                cur_func = None
+            cur_func = m_def.group(1) if m_def else None
             continue
-        # Also detect `def foo(` on context or modified lines inside a hunk.
-        if raw.startswith((" ", "+", "-")) and not raw.startswith(("+++", "---")):
+        if raw.startswith(" "):
+            # Track enclosing function through context lines, but only record it when a +/- edit occurs.
             m_def = _DEF_RE.search(raw[1:])
             if m_def:
                 cur_func = m_def.group(1)
+            continue
+        if raw.startswith(("+", "-")) and not raw.startswith(("+++", "---")):
+            m_def = _DEF_RE.search(raw[1:])
+            if m_def:
+                cur_func = m_def.group(1)
+            if cur_func:
                 funcs.add(f"{cur_file}:{cur_func}")
     return files, funcs
 
@@ -122,12 +124,12 @@ def classify_failure_type(
     """Assign one Decision 0012 P0-7 failure label per unresolved task, or `None` if resolved."""
     if resolved:
         return None
+    if status in {"max_steps", "timeout", "context_limit"}:
+        return "step_or_context_limit"
     if not patch or not patch.strip():
         return "no_patch"
     if not patch_applied:
         return "patch_not_applied"
-    if status in {"max_steps", "timeout", "context_limit"}:
-        return "step_or_context_limit"
     if file_f1 <= 0.0:
         return "wrong_file"
     return "right_file_wrong_fix"

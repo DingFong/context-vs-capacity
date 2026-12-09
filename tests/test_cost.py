@@ -175,6 +175,15 @@ def test_extract_tool_time_from_openhands_events() -> None:
     ]
     assert extract_tool_time_s(events) == pytest.approx(5.75)
 
+    # New OpenHands SDK links ObservationEvent -> ActionEvent via `action_id` (including parallel tool calls).
+    parallel_events = [
+        {"id": "a1", "action": "run", "timestamp": "2026-12-08T01:00:00.000Z"},
+        {"id": "a2", "action": "read", "timestamp": "2026-12-08T01:00:00.500Z"},
+        {"id": "o1", "action_id": "a1", "observation": "run", "source": "environment", "timestamp": "2026-12-08T01:00:02.000Z"},
+        {"id": "o2", "action_id": "a2", "observation": "read", "source": "environment", "timestamp": "2026-12-08T01:00:03.000Z"},
+    ]
+    assert extract_tool_time_s(parallel_events) == pytest.approx(4.5)
+
 
 def test_estimate_peak_mem_gb_and_memory_time() -> None:
     # 4B: 7.61 GiB weights + 65,536 * 144 KiB = 7.61 + 9.00 = 16.61 GiB
@@ -186,6 +195,10 @@ def test_estimate_peak_mem_gb_and_memory_time() -> None:
     assert rec.total_gpu_s == pytest.approx(25.0)
     assert rec.memory_time_gpu_gb_s == pytest.approx(35.10 * 20.0)
     assert rec.memory_time_wall_gb_s == pytest.approx(35.10 * 60.0)
+
+    agg = aggregate([rec, _record(instance_id="t2", resolved=False, solver="30b", gpu_s=10.0, wall_s=30.0, peak_mem_gb=35.10)])
+    assert agg["mem_time_gpu_gb_s_per_resolved_task"] == pytest.approx(35.10 * 30.0)
+    assert agg["mem_time_wall_gb_s_per_resolved_task"] == pytest.approx(35.10 * 90.0)
 
 
 def test_record_jsonl_roundtrip(tmp_path: Path) -> None:

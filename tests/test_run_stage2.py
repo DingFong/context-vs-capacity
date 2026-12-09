@@ -245,3 +245,82 @@ def test_native_stats_keep_the_largest_turn_not_the_sum_or_last_turn():
         })
     row = {"history": history, "metrics": {"accumulated_token_usage": usage}}
     assert _load_module()._extract_openhands_usage(row)[:3] == (2100, 160, 1240)
+
+
+def test_record_rejects_missing_bundle_when_bundles_flag_is_passed(tmp_path):
+    log = tmp_path / "output.jsonl"
+    log.write_text(json.dumps({"instance_id": "sympy__sympy-15875", "history": [{"action": "read"}]}))
+    bundles = tmp_path / "semantic.bundles.jsonl"
+    bundles.write_text(
+        json.dumps(
+            {
+                "instance_id": "SWE-Bench-Verified__python__other",
+                "method": "semantic",
+                "spans": [],
+                "n_tokens": 0,
+                "latency_s": 1.0,
+                "gpu_s": 2.5,
+            }
+        )
+        + "\n"
+    )
+    out = tmp_path / "records.jsonl"
+    with pytest.raises(ValueError, match="no bundle found"):
+        _load_module().main(
+            [
+                "record",
+                "--output",
+                str(log),
+                "--solver",
+                "4b",
+                "--condition",
+                "semantic",
+                "--wall-s",
+                "10",
+                "--bundles",
+                str(bundles),
+                "--out",
+                str(out),
+            ]
+        )
+    assert not out.exists()
+
+
+def test_record_detects_context_limit_from_conversation_error_event(tmp_path):
+    log = tmp_path / "output.jsonl"
+    log.write_text(
+        json.dumps(
+            {
+                "instance_id": "sympy__sympy-15875",
+                "error": None,
+                "history": [
+                    {"action": "read"},
+                    {
+                        "kind": "ConversationErrorEvent",
+                        "source": "environment",
+                        "code": "ContextWindowExceededError",
+                        "detail": "This model's maximum context length is 65536 tokens.",
+                    },
+                ],
+            }
+        )
+        + "\n"
+    )
+    out = tmp_path / "records.jsonl"
+    assert _load_module().main(
+        [
+            "record",
+            "--output",
+            str(log),
+            "--solver",
+            "4b",
+            "--condition",
+            "tool",
+            "--wall-s",
+            "15",
+            "--out",
+            str(out),
+        ]
+    ) == 0
+    (rec,) = load_records(out)
+    assert rec.status == "context_limit"
