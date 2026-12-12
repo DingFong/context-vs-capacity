@@ -1,0 +1,9 @@
+{
+ "model": "Qwen/Qwen3-Embedding-0.6B",
+ "device": "cuda:0",
+ "max_seq_length": 512,
+ "model_load_s": 4.684,
+ "torch": "2.6.0+cu124",
+ "cuda_build": "12.4",
+ "gpu": "NVIDIA L40S"
+}
