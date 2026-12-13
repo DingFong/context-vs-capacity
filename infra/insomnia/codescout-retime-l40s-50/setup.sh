@@ -12,15 +12,18 @@ D="$CVC_SCRATCH/codescout-rerun"
 FORK="$D/benchmarks"
 FORK_COMMIT=7cf83b841010d1cc939745a155dc53d99ff8bf22
 RG_VERSION=14.1.1
+UV_VERSION=0.9.5
 VLLM_ENV="${VLLM_ENV:-/insomnia001/depts/edu/users/xd2179/envs/vllm}"
 [ -x "$VLLM_ENV/bin/vllm" ] || VLLM_ENV="$CVC_SCRATCH/envs/vllm"
 [ -x "$VLLM_ENV/bin/vllm" ] || { echo "no vLLM env: run infra/insomnia/split-test/vllm_setup.sh first" >&2; exit 1; }
 mkdir -p "$D" "$CVC_SCRATCH/.local/bin"
 
-if ! command -v uv >/dev/null; then   # same installer as split-test/vllm_setup.sh
-  curl -LsSf https://astral.sh/uv/install.sh \
-    | env UV_INSTALL_DIR="$CVC_SCRATCH/.local/bin" INSTALLER_NO_MODIFY_PATH=1 sh
+if ! command -v uv >/dev/null; then   # a fixed release binary, not the install script
+  T=uv-x86_64-unknown-linux-musl
+  curl -LsSf "https://github.com/astral-sh/uv/releases/download/$UV_VERSION/$T.tar.gz" | tar -xz -C "$D"
+  install -m 755 "$D/$T/uv" "$CVC_SCRATCH/.local/bin/uv" && rm -rf "${D:?}/$T"
 fi
+uv --version
 
 # The model searches with ripgrep (infra/codescout.md installs it with apt on the GCP VM).
 if ! command -v rg >/dev/null; then
