@@ -4,7 +4,7 @@
 #SBATCH --partition=burst
 #SBATCH --gres=gpu:l40s:1
 #SBATCH --cpus-per-task=4
-#SBATCH --mem=32G
+#SBATCH --mem=16G
 #SBATCH --time=04:00:00
 #SBATCH --output=/insomnia001/depts/edu/users/%u/codescout-rerun/cs50-%j.out
 # Stage 1 CodeScout re-timing on the 50 Stage 2 tasks (decision 0017, H7): one L40S, 4 CPUs,
@@ -29,7 +29,10 @@ VLOG="$D/vllm-$SLURM_JOB_ID.log"
 mkdir -p "$OUT" "$WORK"
 
 echo "job $SLURM_JOB_ID node $(hostname) start $(date '+%F %T') repo $(git -C "$PROJ" rev-parse --short HEAD) dirty $(git -C "$PROJ" status --porcelain | wc -l) fork $(git -C "$FORK" rev-parse --short HEAD)"
-echo "cpus-per-task ${SLURM_CPUS_PER_TASK:-unset} out $OUT tasks ${N_TASKS:-all}"
+echo "cpus-per-task ${SLURM_CPUS_PER_TASK:-unset} nproc $(nproc) out $OUT tasks ${N_TASKS:-all}"
+# Decision 0017 fixes 4 CPUs. Slurm on `burst` raises the CPU count when --mem exceeds 6400 MB per CPU
+# (job 14392441 asked for 32G and got 6 CPUs), so check what the job really has.
+[ "$(nproc)" = 4 ] || { echo "this job has $(nproc) CPUs, not 4"; exit 2; }
 nvidia-smi
 lscpu | grep -E "Model name|^CPU\(s\)|Thread|Socket"
 "$VLLM_ENV/bin/python" -c "import vllm,torch,transformers;print('vllm',vllm.__version__,'torch',torch.__version__,'transformers',transformers.__version__)"

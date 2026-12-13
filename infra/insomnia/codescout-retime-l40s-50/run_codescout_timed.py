@@ -7,6 +7,7 @@ loading fall outside the task's own `wall_time_seconds`, which stays the latency
 
 Run with the fork's Python and `PYTHONPATH=<repo>/src`. Finished tasks are skipped on a rerun.
 Writes to --out-dir: `output.jsonl` (the fork's rows), `timing.jsonl`, `failures.jsonl`.
+A task that ran out of context is timed and kept (`context_overflow` in its timing row).
 """
 
 from __future__ import annotations
@@ -24,6 +25,9 @@ from cvc.cost import fetch_vllm_metrics, vllm_metrics_delta
 
 DATASET = "adityasoni17/SWE-bench_Verified-code-search"
 PROMPTS = "benchmarks/agentic_code_search/prompts"
+# The model filled its context window and gave no answer. That is the method's own outcome, kept as a timed
+# empty answer as in Stage 1 (decision 0010); re-running such tasks until they answer would bias the sample.
+OVERFLOW = "LLMContextWindowExceedError"
 
 
 def fork_command(select: Path, llm_config: Path, workspace: Path, out: Path) -> list[str]:
@@ -39,13 +43,17 @@ def fork_command(select: Path, llm_config: Path, workspace: Path, out: Path) -> 
     ]  # fmt: skip
 
 
+def conversation_errors(row: dict) -> list[str]:
+    return [e.get("code") for e in row.get("history") or [] if e.get("kind") == "ConversationErrorEvent"]
+
+
 def check_task(row: dict | None, delta: dict) -> str:
     """`ok`, or why this task's output or measurement cannot be used."""
     if row is None:
         return "no_output_row"
     if row.get("error"):
         return "fork_error"
-    if any(e.get("kind") == "ConversationErrorEvent" for e in row.get("history") or []):
+    if any(code != OVERFLOW for code in conversation_errors(row)):
         return "conversation_error"
     wall_s = float((row.get("test_result") or {}).get("wall_time_seconds") or 0.0)
     if delta["requests"] < 1 or not 0 < delta["gpu_s"] <= wall_s:
@@ -103,7 +111,8 @@ def main() -> int:
             "instance_id": iid, "status": status, "gpu_s": delta["gpu_s"], "requests": delta["requests"],
             "prefill_s": delta["prefill_s"], "decode_s": delta["decode_s"], "queue_s": delta["queue_s"],
             "wall_time_seconds": result.get("wall_time_seconds"), "num_steps": result.get("num_steps"),
-            "invocation_s": invocation_s, "exit_code": rc, **where,
+            "invocation_s": invocation_s, "exit_code": rc, "context_overflow": OVERFLOW in conversation_errors(row or {}),
+            **where,
         }  # fmt: skip
         if status == "ok":
             with open(args.out_dir / "output.jsonl", "a") as f:
@@ -114,13 +123,14 @@ def main() -> int:
             failed.append(iid)
             with open(args.out_dir / "failures.jsonl", "a") as f:
                 f.write(json.dumps({**record, "task_dir": str(task_out)}) + "\n")
-        print(f"[{n}/{len(ids)}] {iid} {status} gpu_s={delta['gpu_s']:.1f} wall_s={result.get('wall_time_seconds')} "
+        print(f"[{n}/{len(ids)}] {iid} {status}{' (context overflow, empty answer)' if record['context_overflow'] else ''} gpu_s={delta['gpu_s']:.1f} wall_s={result.get('wall_time_seconds')} "
               f"requests={delta['requests']} invocation_s={invocation_s:.0f}", flush=True)  # fmt: skip
 
     rows = [json.loads(line) for line in timing_path.read_text().splitlines()] if timing_path.exists() else []
     timed = [r for r in rows if r["instance_id"] in set(ids)]
     if timed:
         print(f"SUMMARY ok={len(timed)}/{len(ids)} failed_this_run={len(failed)} "
+              f"context_overflow={sum(bool(r.get('context_overflow')) for r in timed)} "
               f"mean_gpu_s={sum(r['gpu_s'] for r in timed) / len(timed):.2f} "
               f"mean_wall_s={sum(r['wall_time_seconds'] for r in timed) / len(timed):.2f}", flush=True)  # fmt: skip
     if failed:
