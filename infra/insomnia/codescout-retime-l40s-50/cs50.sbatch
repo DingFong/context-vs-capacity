@@ -46,7 +46,8 @@ until curl -sf "http://127.0.0.1:$PORT/health" >/dev/null; do
   kill -0 $VPID 2>/dev/null || { echo "vLLM exited:"; tail -30 "$VLOG"; exit 3; }
   sleep 2
 done
-READY_S=$(echo "$(date +%s.%N) - $t0" | bc)
+READY_S=$("$FORK/.venv/bin/python" -c "import sys; print(round(float(sys.argv[2]) - float(sys.argv[1]), 2))" "$t0" "$(date +%s.%N)") \
+  || { echo "could not compute the server start-up time"; exit 3; }   # compute nodes have no bc
 grep -E "Model loading took|KV cache|Maximum concurrency" "$VLOG"
 echo "server ready after ${READY_S}s (start-up and model loading; not part of any task)"
 
@@ -68,10 +69,11 @@ print(json.dumps({"model": "$MODEL", "max_model_len": 40960, "seed": 0, "tool_ca
                   "job": "$SLURM_JOB_ID", "cpus_per_task": "${SLURM_CPUS_PER_TASK:-}", "server_ready_s": float("$READY_S"),
                   "fork_commit": "$(git -C "$FORK" rev-parse HEAD)", "repo_commit": "$(git -C "$PROJ" rev-parse HEAD)"}, indent=1))
 PY
+[ -s "$OUT/meta.$SLURM_JOB_ID.json" ] || { echo "meta file was not written"; exit 3; }
 
 PYTHONPATH="$PROJ/src" "$FORK/.venv/bin/python" "$PROJ/infra/insomnia/codescout-retime-l40s-50/run_codescout_timed.py" \
   --pool "$PROJ/data/subset50.jsonl" --fork-dir "$FORK" --llm-config "$CFG" --base-url "http://127.0.0.1:$PORT" \
   --workspace-base-dir "$WORK" --out-dir "$OUT" ${N_TASKS:+--limit "$N_TASKS"}
 rc=$?
-echo "exit $rc end $(date '+%F %T') timed=$(wc -l < "$OUT/timing.jsonl" 2>/dev/null) failed=$(wc -l < "$OUT/failures.jsonl" 2>/dev/null || echo 0)"
+echo "exit $rc end $(date '+%F %T') timed=$(wc -l < "$OUT/timing.jsonl" 2>/dev/null) failed=$(cat "$OUT/failures.jsonl" 2>/dev/null | wc -l)"
 exit $rc
