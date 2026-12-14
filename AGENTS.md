@@ -24,6 +24,7 @@ Codex reads this file directly; Claude Code reads it through `CLAUDE.md`. Humans
   - [0020](docs/decisions/0020-one-30b-tool-task-before-grid.md) Run one 30B tool task on Django before the full grid.
   - [0021](docs/decisions/0021-30b-django-tunnel.md) Use a restricted temporary tunnel key for that single Django run.
   - [0022](docs/decisions/0022-no-full-grid-cap-shared-credit.md) No US$12 full-grid cap; Stage 2 spending is bounded by the team's shared course credit (total 300 per Ting-Feng).
+  - [0023](docs/decisions/0023-second-cpu-vm-for-stage2.md) Ting-Feng runs Stage 2 on a second CPU VM (`cvc-dev-cpu-2`, a copy of the first) with its own temporary restricted tunnel key; the shared VM is left to Chun-Yi.
 - **Context methods** (`src/cvc/methods/<name>.py`): implement only `retrieve(issue, repo)` and follow the file's docstring. Read only the `IssueInput` and the checked-out repo, never gold context, patches or tests. Return ranked, unbounded, repo-relative line ranges; do not truncate to the budget. When the pre-written tests in `tests/methods/test_<name>.py` report `XPASS(strict)`, delete their `pending` marker.
 - **Tests:** `uv run pytest` must stay green (network tests: `uv run pytest -m network`). Write a failing test before new behaviour.
 - **Progress:** start a resumed session with [the progress ledger](reports/PROGRESS.md), especially its current `Next` section and latest handoff. Append one line per finished task (task, commit, test command, result) and close the task's GitHub issue with authorization.
