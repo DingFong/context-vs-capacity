@@ -13,8 +13,9 @@
 # those of decision 0016. Same resources as that script.
 #   sbatch --export=ALL,VM_IP=<address>,TUNNEL_USER=<account>,TUNNEL_KEY=<private key>,VM_KNOWN_HOSTS=<file> \
 #       infra/insomnia/split-test/serve_l40s_tunnel.sbatch            # add SOLVER=30b for the 30B
-# Several of these jobs can feed one VM: give each its own PORT (on the compute node) and its own
-# VM_PORT (the loopback port on the VM that the tunnel listens on, default 8001).
+# PORT is the server's port on the compute node; VM_PORT is the loopback port on the VM that the
+# tunnel listens on (default 8001). A VM does one timed run at a time (decision 0024), so a second
+# job for the same VM uses the same VM_PORT and its tunnel opens when the first job has ended.
 # The job ends by itself when the server has had no request for IDLE_MIN minutes (default 45),
 # counted from the moment the server is ready and again after every request. A VM that is off
 # or a finished queue therefore frees the GPU within that time.
