@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Context vs. Capacity：完整狀況與預期最終實驗表（2026-12-14）</title>
+<style>
+  :root {
+    --bg: #fbfaf7; --panel: #ffffff; --ink: #1d1f23; --muted: #5d636e; --line: #dcd9d1;
+    --done-bg: #e3f1e6; --done-ink: #1f5c33; --run-bg: #e2ecfa; --run-ink: #1c4a8a;
+    --wait-bg: #fbf0d3; --wait-ink: #6f5206; --none-bg: #f7dfdc; --none-ink: #8a2419;
+    --accent: #1c4a8a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16181c; --panel: #1e2126; --ink: #e8e6e1; --muted: #a2a8b3; --line: #343841;
+      --done-bg: #1c3a26; --done-ink: #a5dcb5; --run-bg: #1b2f4d; --run-ink: #a9c8f5;
+      --wait-bg: #40340f; --wait-ink: #efd58a; --none-bg: #4a211c; --none-ink: #f3b2a9;
+      --accent: #a9c8f5;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.65 -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 1.6rem; line-height: 1.3; margin: 0 0 6px; text-wrap: balance; }
+  h2 { font-size: 1.2rem; margin: 40px 0 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+  h3 { font-size: 1rem; margin: 22px 0 6px; }
+  p { margin: 8px 0; max-width: 78ch; }
+  .sub { color: var(--muted); font-size: 0.92rem; }
+  .lead { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--accent);
+    border-radius: 6px; padding: 14px 18px; margin: 18px 0; }
+  .lead p { max-width: none; }
+  .scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); margin: 10px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+  th, td { padding: 8px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+  th { font-weight: 600; color: var(--muted); font-size: 0.82rem; white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .chip { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; white-space: nowrap; }
+  .done { background: var(--done-bg); color: var(--done-ink); }
+  .run { background: var(--run-bg); color: var(--run-ink); }
+  .wait { background: var(--wait-bg); color: var(--wait-ink); }
+  .none { background: var(--none-bg); color: var(--none-ink); }
+  code { font: 0.86em ui-monospace, SFMono-Regular, Menlo, monospace; background: color-mix(in srgb, var(--line) 45%, transparent);
+    padding: 1px 4px; border-radius: 3px; }
+  ul, ol { padding-left: 22px; margin: 8px 0; max-width: 82ch; }
+  li { margin: 5px 0; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 0.85rem; color: var(--muted); margin: 8px 0 0; }
+  .empty { color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+<h1>完整狀況與預期最終實驗表</h1>
+<p class="sub">Context vs. Capacity（Scaling LLMs 期末專題）· 2026-12-14 15:10 EST 的狀態 · 給 Ting-Feng</p>
+
+<div class="lead">
+<p><strong>一句話：</strong>檢索品質（Stage 1）已經完成；真正回答研究問題的「讓模型實際解題」（Stage 2）今天 15:03 EST 才開始正式跑，目前除了 12/8 的 11 個試跑以外沒有任何一筆計分結果；論文與簡報在 repo 裡還沒有草稿。</p>
+<p><strong>研究問題：</strong>給小模型（4B）好的 context，是否比直接用大模型（30B）更便宜地解出 SWE-bench 題目？</p>
+</div>
+
+<div class="legend">
+  <span><span class="chip done">完成</span> 有結果且已檢查</span>
+  <span><span class="chip run">進行中</span> 正在跑或在排隊</span>
+  <span><span class="chip wait">待決定</span> 可以做，等你或隊友決定</span>
+  <span><span class="chip none">未開始</span> 還沒有任何資料</span>
+</div>
+
+<h2>1. 預期最終表 A：檢索品質與檢索成本（Stage 1）</h2>
+<p>每個方法讀 issue 與 repo，回傳它認為相關的程式碼片段，再裝進 8,192 token 的 bundle。品質在全部 313 題上量；成本要在同一種 GPU（Insomnia 的 L40S）上重新計時才可比較。</p>
+<div class="scroll">
+<table>
+<thead><tr><th>方法</th><th>File F1（313 題）</th><th>Line recall（313 題）</th><th>Bundle tokens</th><th>品質</th><th>L40S 計時，50 題</th><th>L40S 計時，313 題</th></tr></thead>
+<tbody>
+<tr><td>BM25（關鍵字，CPU）</td><td class="num">0.133</td><td class="num">0.272</td><td class="num">8,158</td><td><span class="chip done">完成</span></td><td>延遲 7.0 s，GPU 0 s<br><span class="chip run">PR #41，有衝突</span></td><td><span class="chip none">未開始</span></td></tr>
+<tr><td>Semantic（向量檢索）</td><td class="num">0.200</td><td class="num">0.485</td><td class="num">8,185</td><td><span class="chip done">完成</span></td><td>延遲 69.6 s，GPU 64.9 s<br><span class="chip run">PR #43，未審</span></td><td><span class="chip none">未開始</span></td></tr>
+<tr><td>CodeScout（4B 定位 agent）</td><td class="num">0.587</td><td class="num">0.233</td><td class="num">413</td><td><span class="chip done">完成</span></td><td>延遲 15.4 s，GPU 8.06 s<br><span class="chip run">PR #44，未合併</span></td><td><span class="chip run">63／313</span><br>14:57 被搶佔，已自動重新排隊</td></tr>
+<tr><td>RepoMap（repo 結構圖，CPU）</td><td class="num">0.055</td><td class="num">0.055</td><td class="num">8,185</td><td><span class="chip done">完成</span></td><td><span class="chip none">未開始</span></td><td><span class="chip none">未開始</span></td></tr>
+<tr><td><code>oracle</code>（標準答案的行，上限）</td><td class="num empty">—</td><td class="num">0.9995（50 題）</td><td class="num">中位數 1,022</td><td><span class="chip done">完成</span></td><td>不適用（成本記 0）</td><td>不適用</td></tr>
+<tr><td><code>tool</code>（模型自己用工具看過的行）</td><td class="num empty">—</td><td class="num empty">—</td><td class="num empty">—</td><td><span class="chip none">未開始</span><br>要等 Stage 2 的 <code>tool</code> 軌跡，程式在 PR #24</td><td>不適用</td><td>不適用</td></tr>
+</tbody>
+</table>
+</div>
+<p class="sub">品質數字來自 <code>reports/stage1_summary.csv</code>（<code>main</code>）。該檔的計時欄位是舊機器上的暫定值，四個方法都重新計時後要整份更新一次（decision 0017）。CodeScout 有 38 題沒有答案，照 decision 0010 記 0 分。</p>
+
+<h2>2. 預期最終表 B：解題結果與成本（Stage 2，主表）</h2>
+<p>OpenHands agent 在 GCP 的 CPU 機器上解題，模型在 Insomnia 的 L40S 上；每個條件都是同樣的 50 題，一次只跑一個 agent。下表每一列最後都要填滿右邊的欄位，現在全部是空的。</p>
+<div class="scroll">
+<table>
+<thead><tr><th>模型</th><th>條件</th><th>模型拿到什麼</th><th>run 數</th><th>狀態</th><th>解出率</th><th>GPU 秒／題</th><th>GPU 秒／解出一題</th><th>對照值</th></tr></thead>
+<tbody>
+<tr><td>4B</td><td><code>tool</code></td><td>只有 issue（基準）</td><td class="num">50</td><td><span class="chip run">進行中</span></td><td class="empty">—</td><td class="empty">—</td><td class="empty">—</td><td>CodeScout 論文 13.4%</td></tr>
+<tr><td>4B</td><td><code>oracle-loc</code></td><td>標準答案的檔名與函式名</td><td class="num">49 + 1</td><td><span class="chip run">進行中</span><br>1 題待決定</td><td class="empty">—</td><td class="empty">—</td><td class="empty">—</td><td>論文 19.6%</td></tr>
+<tr><td>4B</td><td><code>codescout</code></td><td>CodeScout 的 bundle</td><td class="num">50</td><td><span class="chip run">進行中</span></td><td class="empty">—</td><td class="empty">—</td><td class="empty">—</td><td>—</td></tr>
+<tr><td>4B</td><td><code>oracle</code></td><td>標準答案的程式碼（上限）</td><td class="num">50</td><td><span class="chip run">進行中</span></td><td class="empty">—</td><td class="empty">—</td><td class="empty">—</td><td>—</td></tr>
+<tr><td>4B</td><td><code>semantic</code></td><td>Semantic 的 bundle</td><td class="num">50</td><td><span class="chip wait">待決定</span><br>輸入今天備好並驗證</td><td class="empty">—</td><td class="empty">—</td><td class="empty">—</td><td>—</td></tr>
+<tr><td>4B</td><td><code>bm25</code></td><td>BM25 的 bundle（計畫寫「有時間才跑」）</td><td class="num">50</td><td><span class="chip wait">待決定</span><br>輸入今天備好並驗證</td><td class="empty">—</td><td class="empty">—</td><td class="empty">—</td><td>—</td></tr>
+<tr><td>30B FP8</td><td><code>tool</code></td><td>只有 issue</td><td class="num">50</td><td><span class="chip none">未開始</span><br>只有 1 題試跑</td><td class="empty">—</td><td class="empty">—</td><td class="empty">—</td><td>論文 45.2%</td></tr>
+<tr><td>30B FP8</td><td>4B 最好的 bundle</td><td>4B 上「每解出一題成本最低」的 bundle（decision 0013）</td><td class="num">50</td><td><span class="chip none">未開始</span><br>要等 4B 全部跑完才知道是哪個</td><td class="empty">—</td><td class="empty">—</td><td class="empty">—</td><td>—</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>每一列還要有的欄位（decision 0012 的必要指標）：</strong>輸入與輸出 token、步數、wall time；記憶體 × 時間（GB·s）；模型改的位置與標準答案的 File／Function F1；部分測試通過率；未解出的失敗類型。這些都從已存的輸出事後計算，不需要重跑。</p>
+<p><strong>事先定好的統計比較：</strong>4B 上每個 bundle 條件對 <code>tool</code>，同題配對：解出率用 McNemar 檢定，每解出一題的成本用配對 bootstrap 95% 區間，再做 Holm 校正。</p>
+<p class="sub">目前唯一的參考值是 12/8 的 5 題試跑：<code>tool</code> 解出 1／5、共 254.1 GPU 秒；<code>oracle</code> 解出 1／5、共 114.7 GPU 秒；30B 在同一題 Django 上 99.2 GPU 秒（4B 是 33.2）。樣本太小，只能說流程能跑。</p>
+
+<h3>預期表 C：和 CodeScout 論文 Table 6 對照（E1，檢查我們的設定對不對）</h3>
+<div class="scroll">
+<table>
+<thead><tr><th>列</th><th>論文</th><th>我們（50 題，95% 區間約 ±10 個百分點）</th></tr></thead>
+<tbody>
+<tr><td>4B <code>tool</code></td><td class="num">13.4%</td><td class="empty">— 進行中</td></tr>
+<tr><td>4B <code>oracle-loc</code></td><td class="num">19.6%</td><td class="empty">— 進行中</td></tr>
+<tr><td>30B <code>tool</code></td><td class="num">45.2%（BF16）</td><td class="empty">— 未開始（我們用 FP8）</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>3. 現在正在跑什麼</h2>
+<div class="scroll">
+<table>
+<thead><tr><th>工作</th><th>在哪裡</th><th>狀態（15:10 EST）</th><th>預估</th></tr></thead>
+<tbody>
+<tr><td>Stage 2，4B 四個條件，199 個 run</td><td>第二台 VM <code>cvc-dev-cpu-2</code> + Insomnia 工作 <code>14409838</code>（L40S，<code>ins060</code>）</td><td><span class="chip run">進行中</span> 伺服器 15:01 排到 GPU，第一個 run 15:03 開始</td><td>約 20 小時 GPU。伺服器工作上限 12 小時，所以要再送一次；沒有中斷的話大約 12/15 中午跑完</td></tr>
+<tr><td>CodeScout 313 題重新計時</td><td>Insomnia 工作 <code>14409646</code></td><td><span class="chip run">排隊中</span> 跑了 30 分鐘、完成 63 題後被搶佔</td><td>剩 250 題，開始後約 8 小時</td></tr>
+</tbody>
+</table>
+</div>
+<p class="sub">時間估計用 12/8 試跑的速度（每小時約 10 個 run）；跑幾個小時後我會用實際速度更新。L40S 所在的分區會被優先權高的工作搶佔，兩個工作都可能再被中斷；佇列會等伺服器回來再接著跑，不會把斷線當成模型失敗。</p>
+
+<h2>4. 我們缺什麼</h2>
+
+<h3>4.1 缺的資料（要跑的東西）</h3>
+<ol>
+<li><strong>4B 四個條件 199 個 run</strong>：剛開始，0 筆計分。</li>
+<li><strong>4B <code>semantic</code> 與 <code>bm25</code> 共 100 個 run</strong>：沒有排進任何我看得到的佇列。輸入我今天做好了（見第 5 節），加不加是你的決定。</li>
+<li><strong>30B <code>tool</code> 50 個 run</strong>，以及之後的 <strong>30B 最好的 bundle 50 個 run</strong>：沒有人排。驅動腳本已支援 30B，但要另送一個 30B 的伺服器工作。</li>
+<li><strong>Stage 1 的 313 題重新計時</strong>：CodeScout 63／313；Semantic、BM25、RepoMap 都還沒開始。RepoMap 連 50 題的版本也沒有。</li>
+<li><strong><code>oracle-loc</code> 的第 50 題</strong>（<code>astropy__astropy-13398</code>）：資料集裡沒有它的標準位置，目前跳過。</li>
+</ol>
+
+<h3>4.2 缺的分析（資料有了以後要寫的）</h3>
+<ol>
+<li><strong>把每個 run 的紀錄彙整成主表的程式</strong>：單題的指標函式都寫好也測過（<code>src/cvc/stage2_metrics.py</code>、<code>src/cvc/cost.py</code>），但還沒有一支腳本把 300 多筆紀錄變成表 B，也沒有 McNemar、配對 bootstrap、Holm 的程式與成本對解出率的圖。</li>
+<li><strong>把檢索成本換成 L40S 的值</strong>：Stage 1 的 bundle 裡，CodeScout 帶的是舊機器的 14.75 秒，Semantic 帶的是 0（當時沒記錄）。分析時要換成 8.06 秒與 64.9 秒，否則「每解出一題的成本」會錯。</li>
+<li><strong>表 A 的 <code>tool</code> 那一列</strong>（模型自己看了哪些行）：程式在 PR #24，11 月起未合併。</li>
+<li><strong>更新 <code>reports/stage1_summary.csv</code> 的計時欄位</strong>。</li>
+<li><strong>成本估算（T13，Chun-Yi）</strong>：issue #13 還開著。</li>
+</ol>
+
+<h3>4.3 GitHub 上沒收尾的</h3>
+<ul>
+<li>未合併的 PR：#44（我們的 CodeScout 50 題計時）、#43（Siri 的 Semantic 計時，可合併但沒人審）、#41（Byeolah 的 BM25 計時，和 <code>main</code> 衝突）、#24 與 #23（Byeolah，11 月起）。</li>
+<li>只在這台電腦上、還沒推的分支：<code>stage2-grid-cpu2</code>（Stage 2 驅動腳本、分類器修正、decision 0023）與 <code>codescout-retime-l40s-313</code>。</li>
+<li>Chun-Yi 的 Stage 2 結果：GitHub 上沒有。他在 12/8 就做好了四種 bundle，共用 VM 上有 50 題中 44 題的映像檔，所以他很可能已經跑了一部分，但我看不出是哪些條件。</li>
+<li>Siri 也有一個 Stage 2 伺服器工作在排隊（預估 12/15 02:30 開始），她可能正準備跑 <code>semantic</code>。</li>
+</ul>
+
+<h3>4.4 交付物</h3>
+<ul>
+<li><strong>論文與簡報</strong>：repo 的 <code>paper/</code> 只有文獻表、分類表和一張 Stage 1 的圖，沒有期末論文或投影片草稿。</li>
+<li><strong>截止日</strong>：README 只寫「12/14 那一週」，確切日期 repo 裡沒有，這需要你告訴我。</li>
+</ul>
+
+<h2>5. 今天新確認的事</h2>
+<ul>
+<li><strong>我的 bundle 和 Chun-Yi 獨立做的一樣。</strong>他 12/8 在 Insomnia 共用空間做的 <code>codescout</code> 與 <code>oracle</code> bundle，和我的 50 題逐欄位相同，只有列的順序不同。兩個人各做一次得到相同結果。</li>
+<li><strong><code>semantic</code> 與 <code>bm25</code> 的輸入可以用了。</strong>我用他的兩個 bundle 檔做出 prompt。檢查：兩個檔的品質分數和 Siri（PR #43）與 Byeolah（PR #41）公布的 Stage 1 分數 50 題完全相同；沒有超過 8,192 token 的；50 個 prompt 都以 bundle 區塊開頭、以原始 issue 結尾，題目順序和 <code>tool</code> 相同。</li>
+<li><strong>取樣溫度是 0。</strong>伺服器啟動時印出模型預設溫度 0.7，但 agent 送出的請求明確帶 <code>temperature=0.0</code>（第一個 run 的 log），所以實際用的是 0。</li>
+<li><strong>第一個 run 的時間可能偏長。</strong>它 15:03 開始時，VM 還在下載最後兩個題目映像檔（15:07 下載完）。GPU 秒不受影響，wall time 可能受影響；我會在紀錄裡標出來，必要時最後重跑這一題。</li>
+</ul>
+
+<h2>6. 需要你決定或提供的</h2>
+<ol>
+<li><strong>要不要把 <code>semantic</code> 和 <code>bm25</code> 加進我這台 VM 的佇列。</strong>
+  我的建議是加。好處：六個條件在同一台機器、同一種設定、輪替順序下跑完，主表可以直接比較，不必拼三個人的結果；隊友各自跑的結果變成重複測量。代價：多 100 個 run，約多 10 小時 L40S（隊友也在排同一種卡），VM 多開約 10 小時（約 US$4）；VM 會在 12/15 20:36 EST 自動關機，299 個 run 可能來不及，需要再開一次；而且這兩個方法原本分別是 Siri 和 Byeolah 的。現在決定的話只有前兩三題的順序不完全平衡。</li>
+<li><strong>問 Chun-Yi 和 Siri 各自跑了或要跑哪些條件。</strong>我不會代你聯絡隊友。</li>
+<li><strong><code>astropy__astropy-13398</code> 怎麼處理</strong>：用它的標準答案改到的四個檔名當位置，或 <code>oracle-loc</code> 就用 49 題。</li>
+<li><strong>確切的截止日</strong>（論文、程式、簡報各是哪一天）。</li>
+<li><strong>推分支與合併 PR #44</strong>：都要你說可以才做。</li>
+</ol>
+
+<h2>7. 接下來我會自己做的</h2>
+<ul>
+<li>第一批 run 結束後檢查紀錄：狀態、是否解出、GPU 秒是否大於 0 且不超過 wall time、第一則訊息是否真的含有該條件的區塊。</li>
+<li>伺服器工作結束或被搶佔時重新送出；VM 自動關機後的重開需要你同意（會花錢）。</li>
+<li>313 題計時重新開始後確認是接著跑、沒有重複題目；結束後計分並寫報告。</li>
+<li>趁等待時寫第 4.2 節第 1、2 項的彙整與統計程式，先用 12/8 的 10 筆試跑紀錄測試。</li>
+</ul>
+
+<p class="sub">來源：<code>reports/PROGRESS.md</code>、<code>docs/plans/2026-11-19-stage2-plan.md</code>、decisions 0012／0013／0017／0023、<code>reports/stage1_summary.csv</code>、PR #41／#43／#44 的結果檔、Insomnia 的 <code>squeue</code>／<code>sacct</code> 與 VM 上的 <code>grid.log</code>（皆為 2026-12-14 15:00–15:10 EST 讀取）。</p>
+</main>
+</body>
+</html>
