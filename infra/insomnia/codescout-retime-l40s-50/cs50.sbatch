@@ -12,6 +12,9 @@
 #   sbatch --export=ALL,N_TASKS=3,RUN=smoke infra/insomnia/codescout-retime-l40s-50/cs50.sbatch   # check
 #   sbatch infra/insomnia/codescout-retime-l40s-50/cs50.sbatch                                     # 50 tasks
 # Resubmitting with the same RUN continues after the tasks already timed.
+# All 313 tasks (decision 0017), continuing from the 50 already timed: copy output.jsonl and timing.jsonl of the
+# 50-task run into a new folder codescout-rerun/l40s313, then
+#   sbatch --time=16:00:00 --job-name=cs313-l40s --export=ALL,RUN=l40s313,POOL=data/pool.jsonl infra/insomnia/codescout-retime-l40s-50/cs50.sbatch
 # The model's shell commands run on this node as the submitting user (the fork's --runtime local).
 set -uo pipefail
 export CVC_SCRATCH="/insomnia001/depts/edu/users/$USER"
@@ -20,6 +23,8 @@ export LITELLM_LOCAL_MODEL_COST_MAP=True TOKENIZERS_PARALLELISM=false PYTHONDONT
 export PATH="$CVC_SCRATCH/.local/bin:$PATH"
 PROJ="${PROJ:-${SLURM_SUBMIT_DIR:-$PWD}}"
 D="$CVC_SCRATCH/codescout-rerun"; FORK="$D/benchmarks"; OUT="$D/${RUN:-l40s50}"
+POOL="$PROJ/${POOL:-data/subset50.jsonl}"   # task list, relative to the repo root
+[ -s "$POOL" ] || { echo "task list not found: $POOL"; exit 2; }
 VLLM_ENV="${VLLM_ENV:-/insomnia001/depts/edu/users/xd2179/envs/vllm}"
 [ -x "$VLLM_ENV/bin/vllm" ] || VLLM_ENV="$CVC_SCRATCH/envs/vllm"
 MODEL=OpenHands/CodeScout-4B
@@ -29,7 +34,7 @@ VLOG="$D/vllm-$SLURM_JOB_ID.log"
 mkdir -p "$OUT" "$WORK"
 
 echo "job $SLURM_JOB_ID node $(hostname) start $(date '+%F %T') repo $(git -C "$PROJ" rev-parse --short HEAD) dirty $(git -C "$PROJ" status --porcelain | wc -l) fork $(git -C "$FORK" rev-parse --short HEAD)"
-echo "cpus-per-task ${SLURM_CPUS_PER_TASK:-unset} nproc $(nproc) out $OUT tasks ${N_TASKS:-all}"
+echo "cpus-per-task ${SLURM_CPUS_PER_TASK:-unset} nproc $(nproc) out $OUT pool $POOL ($(wc -l < "$POOL") tasks) limit ${N_TASKS:-none}"
 # Decision 0017 fixes 4 CPUs. Slurm on `burst` raises the CPU count when --mem exceeds 6400 MB per CPU
 # (job 14392441 asked for 32G and got 6 CPUs), so check what the job really has.
 [ "$(nproc)" = 4 ] || { echo "this job has $(nproc) CPUs, not 4"; exit 2; }
@@ -75,7 +80,7 @@ PY
 [ -s "$OUT/meta.$SLURM_JOB_ID.json" ] || { echo "meta file was not written"; exit 3; }
 
 PYTHONPATH="$PROJ/src" "$FORK/.venv/bin/python" "$PROJ/infra/insomnia/codescout-retime-l40s-50/run_codescout_timed.py" \
-  --pool "$PROJ/data/subset50.jsonl" --fork-dir "$FORK" --llm-config "$CFG" --base-url "http://127.0.0.1:$PORT" \
+  --pool "$POOL" --fork-dir "$FORK" --llm-config "$CFG" --base-url "http://127.0.0.1:$PORT" \
   --workspace-base-dir "$WORK" --out-dir "$OUT" ${N_TASKS:+--limit "$N_TASKS"}
 rc=$?
 echo "exit $rc end $(date '+%F %T') timed=$(wc -l < "$OUT/timing.jsonl" 2>/dev/null) failed=$(cat "$OUT/failures.jsonl" 2>/dev/null | wc -l)"
