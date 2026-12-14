@@ -1,0 +1,112 @@
+job 14398575 node ins039 start 2026-12-13 23:40:53 repo 9232d75 dirty 0 fork 7cf83b8
+cpus-per-task 4 nproc 4 out /insomnia001/depts/edu/users/th3192/codescout-rerun/l40s50-4cpu tasks all
+Sun Dec 13 23:40:53 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 550.54.14              Driver Version: 550.54.14      CUDA Version: 12.4     |
+|-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA L40S                    On  |   00000000:0A:00.0 Off |                    0 |
+| N/A   34C    P8             34W /  350W |       0MiB /  46068MiB |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+                                                                                         
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI        PID   Type   Process name                              GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+CPU(s):                             144
+Model name:                         Intel(R) Xeon(R) Platinum 8452Y
+Thread(s) per core:                 2
+Socket(s):                          2
+vllm 0.10.2 torch 2.8.0+cu128 transformers 4.57.6
+ripgrep 14.1.1 (rev 4649aa9700); tmux: tmux 3.2a
+benchmarks sitecustomize imported
+benchmarks injected modal sitecustomize into run_instance_modal image
+[benchmarks] modal sitecustomize: applied sandbox timing patch
+[benchmarks] modal sitecustomize: applied runtime debug patch
+[modal-client] 2026-12-13T23:43:21-0500 Warning: function name 'run_instance_modal' collision! Overriding existing function [swebench.harness.modal_eval.run_evaluation_modal].run_instance_modal with new function [None].run_instance_modal
+[12/13/26 23:43:21] WARNING  Warning: function name                   app.py:522
+                             'run_instance_modal' collision!                    
+                             Overriding existing function                       
+                             [swebench.harness.modal_eval.run_evaluat           
+                             ion_modal].run_instance_modal with new             
+                             function [None].run_instance_modal                 
+[benchmarks] modal sitecustomize: patched function timeout to 14400s
+[benchmarks] modal sitecustomize: applied runtime debug patch
+[1;36m(EngineCore_DP0 pid=2406894)[0;0m INFO 12-13 23:42:09 [gpu_model_runner.py:2392] Model loading took 7.6065 GiB and 9.086593 seconds
+[1;36m(EngineCore_DP0 pid=2406894)[0;0m INFO 12-13 23:42:57 [gpu_worker.py:298] Available KV cache memory: 31.04 GiB
+[1;36m(EngineCore_DP0 pid=2406894)[0;0m INFO 12-13 23:42:57 [kv_cache_utils.py:864] GPU KV cache size: 226,048 tokens
+[1;36m(EngineCore_DP0 pid=2406894)[0;0m INFO 12-13 23:42:57 [kv_cache_utils.py:868] Maximum concurrency for 40,960 tokens per request: 5.52x
+server ready after 106.57s (start-up and model loading; not part of any task)
+benchmarks sitecustomize imported
+benchmarks injected modal sitecustomize into run_instance_modal image
+[benchmarks] modal sitecustomize: applied sandbox timing patch
+[benchmarks] modal sitecustomize: applied runtime debug patch
+[modal-client] 2026-12-13T23:43:27-0500 Warning: function name 'run_instance_modal' collision! Overriding existing function [swebench.harness.modal_eval.run_evaluation_modal].run_instance_modal with new function [None].run_instance_modal
+[12/13/26 23:43:27] WARNING  Warning: function name                   app.py:522
+                             'run_instance_modal' collision!                    
+                             Overriding existing function                       
+                             [swebench.harness.modal_eval.run_evaluat           
+                             ion_modal].run_instance_modal with new             
+                             function [None].run_instance_modal                 
+[benchmarks] modal sitecustomize: patched function timeout to 14400s
+[benchmarks] modal sitecustomize: applied runtime debug patch
+benchmarks sitecustomize imported
+benchmarks injected modal sitecustomize into run_instance_modal image
+[benchmarks] modal sitecustomize: applied sandbox timing patch
+[benchmarks] modal sitecustomize: applied runtime debug patch
+[modal-client] 2026-12-13T23:43:33-0500 Warning: function name 'run_instance_modal' collision! Overriding existing function [swebench.harness.modal_eval.run_evaluation_modal].run_instance_modal with new function [None].run_instance_modal
+[12/13/26 23:43:33] WARNING  Warning: function name                   app.py:522
+                             'run_instance_modal' collision!                    
+                             Overriding existing function                       
+                             [swebench.harness.modal_eval.run_evaluat           
+                             ion_modal].run_instance_modal with new             
+                             function [None].run_instance_modal                 
+[benchmarks] modal sitecustomize: patched function timeout to 14400s
+[benchmarks] modal sitecustomize: applied runtime debug patch
+[1/50] sympy__sympy-15875 ok gpu_s=10.7 wall_s=30.401952028274536 requests=5 invocation_s=109
+[2/50] scikit-learn__scikit-learn-26323 ok gpu_s=6.4 wall_s=12.52497410774231 requests=5 invocation_s=84
+[3/50] pytest-dev__pytest-7432 ok gpu_s=5.6 wall_s=10.985947132110596 requests=3 invocation_s=35
+[4/50] sympy__sympy-19495 ok gpu_s=6.3 wall_s=12.456849098205566 requests=4 invocation_s=95
+[5/50] django__django-12419 ok gpu_s=5.0 wall_s=9.922657489776611 requests=3 invocation_s=220
+[6/50] scikit-learn__scikit-learn-13124 ok gpu_s=11.4 wall_s=19.632850646972656 requests=6 invocation_s=98
+[7/50] django__django-14500 ok gpu_s=6.4 wall_s=13.223944187164307 requests=4 invocation_s=118
+[8/50] django__django-13012 ok gpu_s=7.5 wall_s=14.421552896499634 requests=4 invocation_s=119
+[9/50] django__django-15930 ok (context overflow, empty answer) gpu_s=8.6 wall_s=14.579214811325073 requests=2 invocation_s=121
+[10/50] matplotlib__matplotlib-26208 ok gpu_s=8.5 wall_s=16.068721771240234 requests=5 invocation_s=145
+[11/50] sympy__sympy-13852 ok gpu_s=12.3 wall_s=21.94550919532776 requests=8 invocation_s=67
+[12/50] matplotlib__matplotlib-24177 ok gpu_s=7.0 wall_s=13.833836317062378 requests=4 invocation_s=64
+[13/50] django__django-16333 ok gpu_s=6.6 wall_s=12.88674783706665 requests=4 invocation_s=39
+[14/50] django__django-12754 ok gpu_s=9.1 wall_s=16.05031657218933 requests=4 invocation_s=158
+[15/50] sympy__sympy-20590 ok gpu_s=7.7 wall_s=13.3886137008667 requests=4 invocation_s=94
+[16/50] sympy__sympy-24539 ok gpu_s=5.2 wall_s=10.711792945861816 requests=4 invocation_s=37
+[17/50] scikit-learn__scikit-learn-11310 ok gpu_s=7.0 wall_s=13.75924301147461 requests=4 invocation_s=34
+[18/50] pytest-dev__pytest-7490 ok gpu_s=10.5 wall_s=18.767947912216187 requests=7 invocation_s=30
+[19/50] django__django-15569 ok gpu_s=7.0 wall_s=14.518707275390625 requests=6 invocation_s=39
+[20/50] astropy__astropy-13236 ok gpu_s=6.6 wall_s=13.37524676322937 requests=4 invocation_s=52
+[21/50] matplotlib__matplotlib-23314 ok gpu_s=11.2 wall_s=18.73898673057556 requests=5 invocation_s=47
+[22/50] sympy__sympy-12096 ok gpu_s=7.3 wall_s=14.11953067779541 requests=4 invocation_s=37
+[23/50] django__django-12143 ok gpu_s=8.8 wall_s=16.38746738433838 requests=5 invocation_s=41
+[24/50] django__django-13158 ok gpu_s=9.0 wall_s=17.936495780944824 requests=7 invocation_s=43
+[25/50] django__django-12858 ok gpu_s=9.1 wall_s=16.751697540283203 requests=5 invocation_s=41
+[26/50] scikit-learn__scikit-learn-14087 ok gpu_s=8.8 wall_s=16.257187128067017 requests=5 invocation_s=35
+[27/50] django__django-12193 ok gpu_s=6.7 wall_s=13.554229974746704 requests=4 invocation_s=39
+OSError: [Errno 122] Disk quota exceeded
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/insomnia001/depts/edu/users/th3192/context-vs-capacity/infra/insomnia/codescout-retime-l40s-50/run_codescout_timed.py", line 142, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/insomnia001/depts/edu/users/th3192/context-vs-capacity/infra/insomnia/codescout-retime-l40s-50/run_codescout_timed.py", line 118, in main
+    with open(args.out_dir / "output.jsonl", "a") as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+OSError: [Errno 122] Disk quota exceeded
+exit 1 end 2026-12-14 00:18:18 timed=27 failed=0
