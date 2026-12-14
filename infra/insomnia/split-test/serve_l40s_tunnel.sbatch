@@ -23,18 +23,22 @@ PORT="${PORT:-8000}"
 IDLE_MIN="${IDLE_MIN:-45}"
 test -s "$HERE/serve_l40s.sbatch" && test -s "$TUNNEL_KEY" && test -s "$VM_KNOWN_HOSTS" || { echo "missing server script, key or known-hosts file"; exit 2; }
 
+# serve_l40s.sbatch reads these from the environment; anything set here changes what is served.
+echo "overrides from the environment: MODEL_PATH=${MODEL_PATH:-} HOST=${HOST:-} EXTRA_ARGS=${EXTRA_ARGS:-} VLLM_ENV=${VLLM_ENV:-}"
 bash "$HERE/serve_l40s.sbatch" &
 SERVER=$!
 TUNNEL=""
 trap 'kill $SERVER $TUNNEL 2>/dev/null' EXIT
 
+started=$(date +%s)
 until curl -fsS --max-time 5 "http://127.0.0.1:$PORT/health" >/dev/null 2>&1; do
     kill -0 "$SERVER" 2>/dev/null || { echo "server exited before it was ready"; exit 1; }
+    (( $(date +%s) - started < 2400 )) || { echo "server not ready after 40 minutes, giving the GPU back"; exit 1; }
     sleep 10
 done
 echo "server ready $(date '+%F %T')"
 
-requests() {   # total requests the server has finished, from its /metrics page
+requests() {   # total requests the server has finished, from its /metrics page (name as in vLLM 0.10.2)
     curl -fsS --max-time 5 "http://127.0.0.1:$PORT/metrics" 2>/dev/null |
         awk '/^vllm:request_success_total/ {s += $NF} END {printf "%d\n", s}'
 }

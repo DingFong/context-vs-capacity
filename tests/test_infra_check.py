@@ -113,3 +113,39 @@ def test_partition_and_cli_reject_broken_or_missing_runs(tmp_path: Path) -> None
     clean_inst = tmp_path / "clean_inst.txt"
     clean_inst.write_text("django__django-10097\n")
     assert main([str(clean_file), "--instances", str(clean_inst)]) == 0
+
+
+def test_rejects_solver_request_timeout_and_dropped_connection() -> None:
+    # The pinned SDK maps a litellm request timeout to LLMTimeoutError (llm/exceptions/mapping.py).
+    # With one request at a time on a healthy server this only happens when the tunnel stalls.
+    timeout_event = {
+        "error": None,
+        "history": [{
+            "kind": "ConversationErrorEvent",
+            "source": "environment",
+            "code": "LLMTimeoutError",
+            "detail": "litellm.Timeout: APITimeoutError - Request timed out.",
+        }],
+    }
+    assert classify_infra_failure(timeout_event) == "infra_error:LLMTimeoutError"
+    for error in (
+        "litellm.Timeout: APITimeoutError - Request timed out.",
+        "litellm.InternalServerError: InternalServerError: OpenAIException - Connection error.",
+        "litellm.APIError: Server disconnected without sending a response.",
+    ):
+        row = {"error": error, "test_result": {"git_patch": ""}, "history": [{"id": 1, "action": "run"}]}
+        reason = classify_infra_failure(row)
+        assert reason is not None and reason.startswith("infra_error:"), error
+
+
+def test_agent_side_timeouts_stay_scored() -> None:
+    # A command that timed out inside the task container is the agent's outcome, not a rerun.
+    row = {
+        "error": None,
+        "test_result": {"git_patch": ""},
+        "history": [
+            {"id": 1, "action": "run"},
+            {"id": 2, "observation": "error", "content": "Command timed out after 120 seconds"},
+        ],
+    }
+    assert classify_infra_failure(row) is None

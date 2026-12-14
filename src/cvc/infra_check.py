@@ -15,6 +15,9 @@ _INFRA_ERROR_RE = re.compile(
     r"(?i)("
     r"APIConnectionError|ConnectionRefusedError|ConnectionResetError|BrokenPipeError|"
     r"RemoteProtocolError|ConnectError|ReadTimeout|ConnectTimeout|ServiceUnavailableError|"
+    # Solver request timed out or the connection was cut (SDK code and litellm wording).
+    r"LLMTimeoutError|APITimeoutError|OpenAIException - Connection error|"
+    r"Server disconnected without sending a response|"
     r"Connection refused|Connection reset by peer|Cannot connect to host|"
     r"502 Bad Gateway|503 Service Unavailable|504 Gateway Timeout|"
     r"ssh tunnel|tunnel closed|docker\.errors|Cannot connect to the Docker daemon|"

@@ -4,8 +4,10 @@
 # A run is done when one attempt folder has record.jsonl and exit code 0 (one.sh checks the record).
 # The solver server on Insomnia can be preempted, so before every run this waits until the model
 # answers. A failed attempt counts toward the limit of three only if the model was still reachable
-# afterwards; otherwise the attempt folder gets a file named `outage` and the run is tried again.
+# afterwards; otherwise the attempt folder gets a file named `outage` and the run is tried again,
+# at most ten times. One run may take RUN_LIMIT (default 3h) before it is stopped as failed.
 # The queue is read again until a full pass starts nothing. Safe to start again at any time.
+# Exit code: 0 all runs done, 3 some run is not done, 4 disk nearly full, 5 inputs missing.
 set -u -o pipefail
 root=${CVC_ROOT:?set to the project checkout on the VM}
 queue=$(readlink -f "${1:?queue file}")
@@ -23,21 +25,24 @@ served() {   # true when the model for this solver is the one being served
 
 while :; do
     started=0
-    while read -r solver condition inst; do
+    while read -r solver condition inst || [ -n "${solver:-}" ]; do
         [ -n "${inst:-}" ] || continue
         d="runs/stage2/$condition"
         accepted=false
         failed=0
+        outages=0
         for a in "$d/$inst.$solver".*; do
             [ -d "$a" ] || continue
             if [[ -s "$a/record.jsonl" ]] && grep -qx 0 "$a/exit-code" 2>/dev/null; then
                 accepted=true
-            elif [[ ! -e "$a/outage" ]]; then
+            elif [[ -e "$a/outage" ]]; then
+                outages=$((outages + 1))
+            else
                 failed=$((failed + 1))
             fi
         done
         "$accepted" && continue
-        if (( failed >= 3 )); then
+        if (( failed >= 3 || outages >= 10 )); then
             continue
         fi
         if (( $(df --output=avail -B1 . | tail -1) < 15000000000 )); then
@@ -50,13 +55,17 @@ while :; do
             waited=true
             sleep 30
         done
-        echo "$(date -u +%FT%TZ) $solver $condition $inst (failed attempts so far: $failed)"
+        echo "$(date -u +%FT%TZ) $solver $condition $inst (failed attempts so far: $failed, outages: $outages)"
         started=$((started + 1))
-        attempt=$(CVC_ROOT="$root" bash "$here/one.sh" "$solver" "$condition" "$inst" < /dev/null | head -1)
+        attempt=$({ CVC_ROOT="$root" timeout --kill-after=60 "${RUN_LIMIT:-3h}" bash "$here/one.sh" "$solver" "$condition" "$inst" < /dev/null
+                    echo $? > grid.last-rc; } | head -1)
         if [[ -z "$attempt" || ! -d "$attempt" ]]; then
             echo "$(date -u +%FT%TZ) one.sh stopped before it made an attempt folder (inputs missing?), stopping"
             exit 5
         fi
+        rc=$(cat grid.last-rc)
+        # A run stopped at the time limit can leave 0 behind; what the wrapper saw is what counts.
+        [[ "$rc" == 0 ]] || echo "$rc" > "$attempt/exit-code"
         rc=$(cat "$attempt/exit-code" 2>/dev/null || echo missing)
         if [[ "$rc" != 0 ]]; then
             if served "$solver"; then
@@ -70,11 +79,18 @@ while :; do
     (( started == 0 )) && break
 done
 echo "$(date -u +%FT%TZ) queue finished"
-while read -r solver condition inst; do
+left=0
+while read -r solver condition inst || [ -n "${solver:-}" ]; do
     [ -n "${inst:-}" ] || continue
-    ok=false
+    ok=""
     for a in "runs/stage2/$condition/$inst.$solver".*; do
-        [[ -s "$a/record.jsonl" ]] && grep -qx 0 "$a/exit-code" 2>/dev/null && ok=true
+        [[ -s "$a/record.jsonl" ]] && grep -qx 0 "$a/exit-code" 2>/dev/null && ok=$a
     done
-    "$ok" || echo "NOT DONE after three failed attempts: $solver $condition $inst"
+    if [[ -z "$ok" ]]; then
+        left=$((left + 1))
+        echo "NOT DONE (three failed attempts or ten outages): $solver $condition $inst"
+    elif grep -Eq '"status": *"(crash|timeout)"' "$ok/record.jsonl"; then
+        echo "LOOK AT (scored, but the agent crashed or timed out): $ok"
+    fi
 done < "$queue"
+(( left == 0 )) || exit 3

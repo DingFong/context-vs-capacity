@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # One Stage 2 run on the GCP CPU VM: one task, one condition, one solver.
-# Same steps as infra/STAGE2_RUNBOOK.md section 3 and the December 8 pilot; the only additions
-# are the solver argument and that every attempt leaves its exit code behind for grid.sh.
+# Same steps as infra/STAGE2_RUNBOOK.md section 3 and the December 8 pilot. Additions: the solver
+# argument; every attempt leaves its exit code behind for grid.sh; the scorer's run ID is unique
+# per attempt (its container name contains it, so a leftover container cannot block a retry); and
+# what the server says it is serving is saved next to the metrics.
 #   CVC_ROOT=<checkout with src/, scripts/, data/ and runs/stage2/<condition>/> one.sh <4b|30b> <condition> <instance_id>
 set -eu -o pipefail
 root=${CVC_ROOT:?set to the project checkout on the VM}
@@ -29,6 +31,9 @@ trap 'rc=$?; date +%s > "$attempt/end.epoch"; echo "$rc" > "$attempt/exit-code";
 date +%s > "$attempt/start.epoch"
 printf '%s\n' "$inst" > "$attempt/id"
 base=http://172.17.0.1:8000
+run_id="stage2-${attempt##*.}"
+curl -fsS --max-time 10 "$base/v1/models" > "$attempt/served-models.json"
+curl -fsS --max-time 10 "$base/version" > "$attempt/served-version.json"
 curl -fsS --max-time 10 "$base/metrics" > "$attempt/before.prom"
 date +%s > "$attempt/infer-start.epoch"
 (cd "$fork" && swebench-infer "$d/$cfg" --dataset "$prompts" --split test --select "$attempt/id" \
@@ -45,8 +50,8 @@ PYTHONPATH=src "$fork/.venv/bin/python" -m cvc.infra_check "$out" --instances "$
 (cd "$fork" && swebench-eval "$out" --skip-evaluation --model-name "$solver" --output-file "$attempt/predictions.jsonl")
 (cd "$attempt" && "$fork/.venv/bin/python" -m swebench.harness.run_evaluation \
     --dataset_name princeton-nlp/SWE-bench_Verified --instance_ids "$inst" \
-    --predictions_path "$attempt/predictions.jsonl" --max_workers 1 --run_id stage2)
-test -s "$attempt/$solver.stage2.json"
+    --predictions_path "$attempt/predictions.jsonl" --max_workers 1 --run_id "$run_id")
+test -s "$attempt/$solver.$run_id.json"
 wall=$(( $(cat "$attempt/infer-end.epoch") - $(cat "$attempt/infer-start.epoch") ))
 setup=$(( $(date +%s) - $(cat "$attempt/start.epoch") - wall ))
 bundle=()
@@ -56,7 +61,7 @@ esac
 PYTHONPATH=src "$fork/.venv/bin/python" scripts/run_stage2.py record --output "$out" --solver "$solver" \
     --condition "$condition" --wall-s "$wall" --setup-s "$setup" --prompts "$prompts" \
     --metrics-before "$attempt/before.prom" --metrics-after "$attempt/after.prom" \
-    --report "$attempt/$solver.stage2.json" --subset data/subset50.jsonl "${bundle[@]}" \
+    --report "$attempt/$solver.$run_id.json" --subset data/subset50.jsonl "${bundle[@]}" \
     --out "$attempt/record.jsonl"
 python3 - "$attempt/record.jsonl" "$solver" "$condition" "$inst" <<'PY'
 import json
