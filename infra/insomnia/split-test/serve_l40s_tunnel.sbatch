@@ -52,7 +52,7 @@ idle_since=$(date +%s)
 while kill -0 "$SERVER" 2>/dev/null; do
     if [ -z "$TUNNEL" ] || ! kill -0 "$TUNNEL" 2>/dev/null; then
         open_tunnel
-        sleep 15
+        sleep 25    # longer than ConnectTimeout, so a failed connection has exited by now
         if kill -0 "$TUNNEL" 2>/dev/null; then
             echo "tunnel up $(date '+%F %T')"
         else
