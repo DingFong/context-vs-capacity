@@ -28,8 +28,8 @@ def williams(n: int) -> list[list[int]]:
 
 def main() -> None:
     solver, conditions = sys.argv[1], sys.argv[2:]
-    if solver not in ("4b", "30b") or not conditions or len(conditions) % 2:
-        sys.exit("usage: make_queue.py <4b|30b> <an even number of conditions>")
+    if solver not in ("4b", "30b") or not conditions or (len(conditions) % 2 and len(conditions) != 1):
+        sys.exit("usage: make_queue.py <4b|30b> <one condition, or an even number of them>")
     root = Path("runs/stage2")
     ids = {c: [x.strip() for x in (root / c / "instances.txt").read_text().splitlines() if x.strip()] for c in conditions}
     tasks = max(ids.values(), key=len)

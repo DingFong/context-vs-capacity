@@ -13,6 +13,8 @@
 # those of decision 0016. Same resources as that script.
 #   sbatch --export=ALL,VM_IP=<address>,TUNNEL_USER=<account>,TUNNEL_KEY=<private key>,VM_KNOWN_HOSTS=<file> \
 #       infra/insomnia/split-test/serve_l40s_tunnel.sbatch            # add SOLVER=30b for the 30B
+# Several of these jobs can feed one VM: give each its own PORT (on the compute node) and its own
+# VM_PORT (the loopback port on the VM that the tunnel listens on, default 8001).
 # The job ends by itself when the server has had no request for IDLE_MIN minutes (default 45),
 # counted from the moment the server is ready and again after every request. A VM that is off
 # or a finished queue therefore frees the GPU within that time.
@@ -20,6 +22,7 @@ set -uo pipefail
 : "${VM_IP:?}" "${TUNNEL_USER:?}" "${TUNNEL_KEY:?}" "${VM_KNOWN_HOSTS:?}"
 HERE="${SLURM_SUBMIT_DIR:?}/infra/insomnia/split-test"
 PORT="${PORT:-8000}"
+VM_PORT="${VM_PORT:-8001}"
 IDLE_MIN="${IDLE_MIN:-45}"
 test -s "$HERE/serve_l40s.sbatch" && test -s "$TUNNEL_KEY" && test -s "$VM_KNOWN_HOSTS" || { echo "missing server script, key or known-hosts file"; exit 2; }
 
@@ -47,7 +50,7 @@ open_tunnel() {
     ssh -i "$TUNNEL_KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
         -o UserKnownHostsFile="$VM_KNOWN_HOSTS" -o ExitOnForwardFailure=yes \
         -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o ConnectTimeout=20 \
-        -N -R "127.0.0.1:8001:127.0.0.1:$PORT" "$TUNNEL_USER@$VM_IP" &
+        -N -R "127.0.0.1:$VM_PORT:127.0.0.1:$PORT" "$TUNNEL_USER@$VM_IP" &
     TUNNEL=$!
 }
 
@@ -58,7 +61,7 @@ while kill -0 "$SERVER" 2>/dev/null; do
         open_tunnel
         sleep 25    # longer than ConnectTimeout, so a failed connection has exited by now
         if kill -0 "$TUNNEL" 2>/dev/null; then
-            echo "tunnel up $(date '+%F %T')"
+            echo "tunnel up $(date '+%F %T') (VM port $VM_PORT)"
         else
             echo "tunnel failed $(date '+%F %T'), trying again in a minute"
         fi
