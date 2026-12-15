@@ -53,6 +53,53 @@ One finished run is repeated: the scoring phase of `codescout` on `scikit-learn_
 
 Six of the 50 task images were not on the VM. They were downloaded before the first run (`~/cvc-stage2/pull.log`), so that no timed run includes a download.
 
+## Runs added by decision 0026 (Chun-Yi, `cvc-dev-cpu`)
+
+Written on 2026-12-14 at about 21:40 EST from the scripts in this repository. How Chun-Yi drives runs and opens the tunnel on `cvc-dev-cpu` was not looked at; where this section says "as for your `tool` run", his own set-up decides.
+
+**4B `bm25`, on the running 4B server job, after `oracle-loc`**
+
+```bash
+uv run python scripts/run_stage2.py prepare --condition bm25 --bundles <your BM25 bundle file of 2026-12-08> \
+    --base-url <the base_url in your tool/llm_4b_l40s.json> --out-dir runs/stage2/bm25
+shasum -a 256 runs/stage2/bm25/bm25.prompts.jsonl <your BM25 bundle file>   # must begin 0563b702156c and 235562758488
+{ sed -n '10,50p' runs/stage2/bm25/instances.txt; sed -n '1,9p' runs/stage2/bm25/instances.txt; }   # the order of the runs
+```
+
+- `--base-url` defaults to `http://172.17.0.1:8000/v1`. Decision 0024 recorded that the relay port on `cvc-dev-cpu` is a different one, so pass the value of the `tool` run.
+- `instances.txt` is in the order of `data/subset50.jsonl`. The `record` step gets the same bundle file with `--bundles`.
+
+**30B server job**
+
+```bash
+sbatch --time=12:00:00 --output=$HOME/vllm-%j.out --export=ALL,SOLVER=30b,PORT=8019 \
+    infra/insomnia/split-test/serve_l40s.sbatch
+```
+
+- `--time`: the script's own limit is 3 hours. The time counts from the moment the job gets a card, which can be hours before the 4B runs are over. A job that starts at 23:19 with an 8-hour limit ends at 07:19; 50 30B tasks from 03:20 on take until about 08:20 (5 hours, estimated from one task; range 4 to 7).
+- `PORT`: the script's default is 8000. A node has two cards, so the new job can land next to a server that already listens on 8000, and then it does not start. 8017 and 8018 are the two server jobs of `cvc-dev-cpu-2`. The tunnel's compute-node side is then `localhost:8019`.
+- `--output`: the default log path is on the class storage, which was 100% full at 21:35 EST (27 GB free of 15 TB). The script also writes `node-<job id>.txt` under `/insomnia001/depts/edu/users/$USER/split-test/` and stops if it cannot (`set -e`). Create that file right after `sbatch`, while there is room.
+- No earliest start time (`--begin`). The model is read from the `th3192` folder (the script's default; readable by the group).
+- With `serve_l40s_tunnel.sbatch` in place of the plain script (tunnel opened and reopened by the job, nobody at the keyboard), add `VM_IP`, `TUNNEL_USER`, `TUNNEL_KEY`, `VM_KNOWN_HOSTS` and `IDLE_MIN=600`. The default of 45 idle minutes, counted from the moment the server is ready, ends the job before the 4B runs are over.
+
+**Changing from the 4B to the 30B on the VM**
+
+- The 4B tunnel and the 30B tunnel use the same port on the VM, so that `base_url` stays the same. The 30B tunnel can open only when the 4B one is closed. Close the 4B tunnel after the last `bm25` run, not before.
+- Before the first 30B run: `curl -s <base_url>/models` must name `Qwen/Qwen3-Coder-30B-A3B-Instruct-FP8`. A run sent to the wrong model fails. `grid.sh` in this folder waits for the right name by itself.
+- A manual tunnel (runbook section 1) needs a person at this point. The 30B run then starts when someone is at the keyboard.
+
+**30B `codescout`**
+
+```bash
+uv run python scripts/run_stage2.py prepare --condition codescout --bundles runs/stage1/codescout.bundles.jsonl \
+    --base-url <as above> --out-dir runs/stage2/codescout
+shasum -a 256 runs/stage2/codescout/codescout.prompts.jsonl runs/stage1/codescout.bundles.jsonl   # 232cb6581784 and 78ad9ca8d4ae
+```
+
+- The bundle file is the one Ting-Feng sends (50 rows, 117 KB), not a CodeScout bundle file of 2026-12-08.
+- The run uses `runs/stage2/codescout/llm_30b_fp8_l40s.json`, which `prepare` writes. All 50 tasks in the order of `instances.txt`, one at a time, the same `swebench-infer` options as the 4B runs.
+- If only this 30B server has a card on the morning of 12/15, the run is `tool` (the `llm_30b_fp8_l40s.json` in the `tool` folder, prompt set `1510f7f93a90`) and `codescout` follows if time is left.
+
 ## Looking at progress
 
 `tail ~/cvc-stage2/grid.log` on the VM shows one line per started run and a line for every failure. A failed attempt can also contain a `record.jsonl`, so count finished runs by exit code:
