@@ -17,6 +17,8 @@ from pathlib import Path
 
 from cvc.cost import RunRecord, aggregate, load_records
 
+# Decision 0017: these conditions' retrieval GPU-seconds come from the L40S re-timing files.
+RETIMED = ("bm25", "codescout", "semantic")
 
 def accepted_attempts(root: Path, solver: str) -> list[tuple[Path, RunRecord]]:
     """(attempt folder, record) per (condition, instance) for `solver`, from attempts with exit code 0."""

@@ -25,6 +25,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from cvc.stage2_summary import (
+    RETIMED,
     apply_retrieval_cost,
     bootstrap_cost_per_resolved_diff,
     check_scores,
@@ -50,8 +51,6 @@ def _read_cost(path: Path, subset: Path) -> dict[str, float]:
 # Decision 0012: the primary comparisons are each bundle condition against `tool`, Holm-corrected
 # across them. Other conditions (`oracle-loc`, the E1 check) are compared without a correction.
 PRIMARY_FAMILY = ("bm25", "codescout", "oracle", "semantic")
-# Decision 0017: these conditions' retrieval GPU-seconds come from the L40S re-timing files.
-RETIMED = ("bm25", "codescout", "semantic")
 
 
 def coverage(records, expected: Sequence[str]) -> dict[str, dict[str, list[str]]]:
