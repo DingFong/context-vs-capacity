@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Context vs. Capacity：4B 部分跑完後的結果與狀態（2026-12-15 08:40 EST）</title>
+<style>
+  :root {
+    --bg: #fbfaf7; --panel: #ffffff; --ink: #1d1f23; --muted: #5d636e; --line: #dcd9d1;
+    --done-bg: #e3f1e6; --done-ink: #1f5c33; --run-bg: #e2ecfa; --run-ink: #1c4a8a;
+    --wait-bg: #fbf0d3; --wait-ink: #6f5206; --none-bg: #f7dfdc; --none-ink: #8a2419;
+    --accent: #1c4a8a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16181c; --panel: #1e2126; --ink: #e8e6e1; --muted: #a2a8b3; --line: #343841;
+      --done-bg: #1c3a26; --done-ink: #a5dcb5; --run-bg: #1b2f4d; --run-ink: #a9c8f5;
+      --wait-bg: #40340f; --wait-ink: #efd58a; --none-bg: #4a211c; --none-ink: #f3b2a9;
+      --accent: #a9c8f5;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.65 -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 1.6rem; line-height: 1.3; margin: 0 0 6px; text-wrap: balance; }
+  h2 { font-size: 1.2rem; margin: 40px 0 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+  p { margin: 8px 0; max-width: 78ch; }
+  li { margin: 4px 0; max-width: 78ch; }
+  .sub { color: var(--muted); font-size: 0.92rem; }
+  .lead { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--accent);
+    border-radius: 6px; padding: 14px 18px; margin: 18px 0; }
+  .lead p, .lead li { max-width: none; }
+  .scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); margin: 10px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+  th, td { padding: 8px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+  th { font-weight: 600; color: var(--muted); font-size: 0.82rem; white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .chip { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; white-space: nowrap; }
+  .done { background: var(--done-bg); color: var(--done-ink); }
+  .run { background: var(--run-bg); color: var(--run-ink); }
+  .wait { background: var(--wait-bg); color: var(--wait-ink); }
+  .none { background: var(--none-bg); color: var(--none-ink); }
+  code { font: 0.86em ui-monospace, SFMono-Regular, Menlo, monospace;
+    background: color-mix(in srgb, var(--line) 45%, transparent); padding: 1px 4px; border-radius: 3px; }
+  pre { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; overflow-x: auto;
+    font: 0.84rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  details { margin: 8px 0; }
+  summary { cursor: pointer; color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+<h1>4B 部分跑完後的結果與狀態</h1>
+<p class="sub">Context vs. Capacity · 狀態讀取時間 2026-12-15 08:28–08:40 EST · 程式版本：分支 <code>stage2-grid-cpu2</code> 的本機提交 <code>8059438</code>（尚未推送）· 接續昨晚的<a href="2026-12-14-final-check-zh.html">最後一次總檢查</a></p>
+
+<div class="lead">
+<p><strong>結論一：你的 4B 三個條件已全部跑完，資料沒有發現需要重跑的問題。</strong>150 題次在 00:21 EST 結束，0 失敗、0 斷線、0 未完成。解題率是 <code>oracle</code> 16.0%（8/50）、<code>codescout</code> 10.0%（5/50）、<code>semantic</code> 10.0%（5/50）。三者的 95% 信賴區間互相重疊，所以單看解題率還不能說誰比較好；能比較的是成本（第 1 節）。</p>
+<p><strong>結論二：30B <code>tool</code> 正在跑，已完成 26 題、解出 13 題，預估 11:15–11:45 EST 跑完。</strong>30B 伺服器（工作 <code>14413511</code>）在 05:32 EST 排到卡，可用到 17:32。VM 的進度檔顯示第 27 題在 08:38 EST 開始，0 失敗、0 斷線。中間結果是 50%（95% 區間 32–68%），和已發表的 45.2% 相符；同樣這 26 題，4B 的三個條件只解出 3 / 5 / 6 題（第 4 節）。</p>
+<p><strong>結論三：最關鍵的缺口是 4B <code>tool</code> 的 50 題結果，它在 Victor 那邊。</strong>它是所有比較的基準線：沒有它，論文的兩個主要問題（成本對成功率的前緣、差距補回比例）都只能在我這邊的 9 題上算，沒有意義。</p>
+<p><strong>需要你做的一件事：</strong>向 Victor 要他的打包檔（第 5 節有可直接轉貼的指令），並問他 <code>tool</code>、<code>oracle-loc</code>、<code>bm25</code> 各跑完幾題。gcloud 你已在 08:38 重新登入，我可以讀 VM 了。</p>
+</div>
+
+<h2>1. 4B 的完整結果（每個條件 50 題）</h2>
+<p>這三列都是在同一台 VM、同一張 L40S、同一份伺服器設定上依序跑的。「檢索」是指產生 context bundle（事先塞進提示的程式碼片段）花的 GPU 時間，依決定 0017 取自 L40S 上的重新計時；<code>oracle</code> 直接用標準答案的位置，所以檢索成本是 0。</p>
+<div class="scroll">
+<table>
+<tr><th>條件</th><th>解出 / 題數</th><th>解題率（95% 區間）</th><th>檢索 GPU 秒/題</th><th>solver GPU 秒/題</th><th>合計 GPU 秒/題</th><th>每解一題的 GPU 秒</th><th>每解一題的 GB·秒</th><th>輸入 token/題</th><th>步數</th><th>總時間 秒/題</th><th>結束狀態</th></tr>
+<tr><td><code>codescout</code></td><td class="num">5 / 50</td><td class="num">10.0%（4.3–21.4）</td><td class="num">8.06</td><td class="num">51.5</td><td class="num">59.6</td><td class="num">595.9</td><td class="num">6,010</td><td class="num">227,652</td><td class="num">12.8</td><td class="num">92.1</td><td>正常 49、超出 context 1</td></tr>
+<tr><td><code>semantic</code></td><td class="num">5 / 50</td><td class="num">10.0%（4.3–21.4）</td><td class="num">64.92</td><td class="num">57.6</td><td class="num">122.5</td><td class="num">1,224.9</td><td class="num">7,560</td><td class="num">473,712</td><td class="num">18.0</td><td class="num">103.2</td><td>正常 43、超出 context 5、步數上限 2</td></tr>
+<tr><td><code>oracle</code>（參考：用了標準答案）</td><td class="num">8 / 50</td><td class="num">16.0%（8.3–28.5）</td><td class="num">0.00</td><td class="num">60.8</td><td class="num">60.8</td><td class="num">380.2</td><td class="num">4,896</td><td class="num">384,703</td><td class="num">17.0</td><td class="num">102.9</td><td>正常 46、超出 context 4</td></tr>
+</table>
+</div>
+<p><strong>怎麼讀這張表：</strong></p>
+<ul>
+<li><strong>解題率分不出高下。</strong><code>codescout</code> 和 <code>semantic</code> 都是 5 題，<code>oracle</code> 多 3 題，但 50 題的樣本下區間很寬。已發表的 4B 數字是 13.4%–19.6%，我們的結果落在這附近偏低的位置，屬合理範圍。</li>
+<li><strong>成本差異很明顯。</strong>同樣解出 5 題，<code>semantic</code> 每題的 GPU 時間約是 <code>codescout</code> 的 2 倍（122.5 對 59.6 秒），主因是它每題要建索引（64.9 秒）。<code>codescout</code> 的輸入 token 也只有 <code>semantic</code> 的一半左右（22.8 萬對 47.4 萬）。</li>
+<li><strong>連給標準答案（<code>oracle</code>）也只到 16%。</strong>這暗示對 4B 來說，瓶頸不只在「找到對的程式碼」。這個說法要等 30B <code>tool</code> 和 4B <code>tool</code> 的 50 題結果才能定論。</li>
+</ul>
+<details>
+<summary>我這邊另外有 9 題的 <code>tool</code>、<code>bm25</code>、<code>oracle-loc</code>（僅供對照兩台 VM，不進主表）</summary>
+<div class="scroll">
+<table>
+<tr><th>條件</th><th>解出 / 題數</th><th>解題率（95% 區間）</th><th>solver GPU 秒/題</th><th>輸入 token/題</th><th>步數</th><th>總時間 秒/題</th></tr>
+<tr><td><code>tool</code></td><td class="num">1 / 9</td><td class="num">11.1%（2.0–43.5）</td><td class="num">52.7</td><td class="num">326,952</td><td class="num">16.7</td><td class="num">149.7</td></tr>
+<tr><td><code>bm25</code></td><td class="num">1 / 9</td><td class="num">11.1%（2.0–43.5）</td><td class="num">56.0</td><td class="num">440,642</td><td class="num">16.4</td><td class="num">95.2</td></tr>
+<tr><td><code>oracle-loc</code></td><td class="num">4 / 9</td><td class="num">44.4%（18.9–73.3）</td><td class="num">57.4</td><td class="num">290,781</td><td class="num">17.9</td><td class="num">151.8</td></tr>
+</table>
+</div>
+<p>這些是決定 0024 分工前就跑完的前 9 題。正式的 50 題由 Victor 跑；我這 9 題的用途是和他同樣的 9 題互相核對，確認兩台 VM 的結果一致。9 題的區間太寬，不能單獨下結論。</p>
+</details>
+
+<h2>2. 這些數字可信嗎：做過的檢查</h2>
+<div class="scroll">
+<table>
+<tr><th>檢查</th><th>結果</th></tr>
+<tr><td>解題數從評分程式的 <code>report.json</code> 獨立重數</td><td><span class="chip done">一致</span> 5 / 5 / 8，和表相同；沒有評分檔的題次（12 / 25 / 16）全部是空 patch，無法解釋的為 0</td></tr>
+<tr><td>全新的驗證代理（沒看過我的推論）重算</td><td><span class="chip done">通過</span> 解題數、平均輸入 token、平均步數全部重現；記憶體估計 177 筆全部一致</td></tr>
+<tr><td>數值範圍</td><td><span class="chip done">正常</span> 最長單次請求 59,750 / 63,267 / 61,517 token，都在 64K 上限內；沒有 GPU 時間大於總時間的紀錄；排隊時間 ≤ 0.008 秒；每個條件只有一份伺服器設定</td></tr>
+<tr><td>三個條件是否都涵蓋同樣的 50 題</td><td><span class="chip done">是</span> 可以逐題配對比較</td></tr>
+<tr><td>patch 套用失敗會不會讓某題被悄悄丟掉</td><td><span class="chip done">0 件</span> 我讀了評分套件的原始碼確認行為：套用失敗時該題不會產生評分檔。我這邊 150 題次沒有這種情況</td></tr>
+</table>
+</div>
+<p><strong>為什麼比昨晚 32 題時的數字低？</strong>昨晚 32 題時是 12.5% / 15.6% / 21.9%（<code>codescout</code> / <code>semantic</code> / <code>oracle</code>），跑滿 50 題變成 10% / 10% / 16%。原因是最後 18 題只解出 1 / 0 / 1 題。這 18 題是 django 8 題、sphinx 4 題、xarray 3 題，以及 sympy、pylint、astropy 各 1 題；django 在前段是 3/13、3/13、6/13，在後段是 0/8、0/8、1/8。</p>
+<p>我檢查過這比較像題目本身的差異，不是後段環境出問題，理由有四個：</p>
+<ul>
+<li>三個條件用同一個題目順序，所以「三個條件後段都低」其實是同一批 18 題，只算一個訊號，不是三個。</li>
+<li>50 題中至少被一個條件解出的有 11 題，其中 2 題落在最後 18 題；純隨機的話預期約 4 題，出現 2 題以下的機率約 15%，不算異常。</li>
+<li>後段的環境指標和前段相同：同一份伺服器設定，生成速度相近（每秒 50–59 token），產生 patch 的比例相近（<code>codescout</code> 25/32 對 13/18，<code>semantic</code> 16/32 對 9/18，<code>oracle</code> 22/32 對 12/18）。</li>
+<li>後段的評分流程有正常運作：有 patch 的題次都拿到測試結果，而且後段仍有題目解出（<code>oracle</code> 的 <code>django-14434</code>、<code>codescout</code> 的 <code>sphinx-8721</code>）。</li>
+</ul>
+<p>對論文的意義：50 題的解題率會隨題目組成明顯擺動，所以報告時要附信賴區間，不要只報單一數字。</p>
+<details>
+<summary>各專案的解題數</summary>
+<div class="scroll">
+<table>
+<tr><th>專案（題數）</th><th><code>codescout</code></th><th><code>semantic</code></th><th><code>oracle</code></th></tr>
+<tr><td>django（21）</td><td class="num">3</td><td class="num">3</td><td class="num">7</td></tr>
+<tr><td>sympy（8）</td><td class="num">1</td><td class="num">1</td><td class="num">1</td></tr>
+<tr><td>scikit-learn（4）</td><td class="num">0</td><td class="num">1</td><td class="num">0</td></tr>
+<tr><td>sphinx（4）</td><td class="num">1</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td>matplotlib（4）、xarray（3）、astropy（2）、pytest（2）、requests（1）、pylint（1）</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr>
+</table>
+</div>
+<p>三個條件都解出的有 2 題（<code>django-12419</code>、<code>django-15569</code>）；至少一個條件解出的共 11 題。</p>
+</details>
+
+<h2>3. 其他指標（決定 0012 的第 5–7 項）</h2>
+<p>「位置 F1」看模型改的檔案或函式是否和標準答案改的地方相同。「目標測試通過比例」是原本失敗、修好後應該通過的測試中，實際通過的比例。沒有 patch 的題次記 0 分。</p>
+<div class="scroll">
+<table>
+<tr><th>條件</th><th>檔案層級 F1</th><th>函式層級 F1</th><th>目標測試通過比例</th><th>弄壞原本通過測試的題次</th><th>沒有 patch</th><th>超出步數或 context</th><th>改錯檔案</th><th>改對檔案但修法不對</th></tr>
+<tr><td><code>codescout</code></td><td class="num">0.633</td><td class="num">0.440</td><td class="num">0.136</td><td class="num">14</td><td class="num">11</td><td class="num">1</td><td class="num">5</td><td class="num">27</td></tr>
+<tr><td><code>semantic</code></td><td class="num">0.384</td><td class="num">0.334</td><td class="num">0.136</td><td class="num">8</td><td class="num">18</td><td class="num">7</td><td class="num">3</td><td class="num">16</td></tr>
+<tr><td><code>oracle</code></td><td class="num">0.619</td><td class="num">0.480</td><td class="num">0.196</td><td class="num">11</td><td class="num">12</td><td class="num">4</td><td class="num">1</td><td class="num">24</td></tr>
+</table>
+</div>
+<p><strong>值得寫進論文的觀察：</strong>三個條件最常見的失敗都是「改對檔案但修法不對」（27 / 16 / 24 題次）。也就是說 4B 多半找得到地方，卡在寫不出正確的修正，這和「瓶頸在模型能力而不只在 context」的方向一致。<code>semantic</code> 另有 18 題次沒產生 patch、7 題次撞到上限，和它塞進較多 token 的現象吻合。</p>
+<p class="sub">每列另有 1 題因為標準答案沒有可比對的位置而不計入 F1（<code>astropy-13398</code>）；函式層級另外排除 2 題（<code>django-12419</code>、<code>sympy-20590</code>）。</p>
+
+<h2>4. 30B 與 Insomnia 的狀態</h2>
+<div class="scroll">
+<table>
+<tr><th>項目</th><th>狀態</th><th>說明</th></tr>
+<tr><td>你的 30B 伺服器（工作 <code>14413511</code>）</td><td><span class="chip run">執行中</span></td><td>05:32 EST 在 <code>ins061</code> 排到卡，到 17:32 為止。08:37 時已回應 1,428 次請求，仍持續回應中</td></tr>
+<tr><td>30B <code>tool</code>（你的 VM）</td><td><span class="chip run">進行中：26 / 50</span></td><td>VM 進度檔：第一題 05:35 EST 開始，第 27 題 08:38 開始；0 失敗、0 斷線。平均每題約 7 分鐘，剩 24 題，預估 11:15–11:45 EST 跑完，離 17:32 的期限還很遠</td></tr>
+<tr><td>讀取 VM 上的進度檔</td><td><span class="chip done">已恢復</span></td><td>早上 gcloud 登入過期；你在 08:38 重新登入後已可讀取。計時進行中我只讀小檔案</td></tr>
+<tr><td>你的 4B 伺服器（工作 <code>14409838</code>）</td><td><span class="chip done">已結束</span></td><td>4B 跑完後閒置自動結束（01:07 EST），屬預期</td></tr>
+<tr><td>Victor 的新工作 <code>14423030</code></td><td><span class="chip wait">排隊中</span></td><td>系統預估 17:32 才開始，趕不上中午。他先前的工作 <code>14385342</code> 從 12/14 15:19 跑到 12/15 02:44 EST（共 11 小時 24 分），紀錄顯示是被取消而不是超時，所以他有超過 11 小時的 GPU 時間可以跑 4B 的條件</td></tr>
+</table>
+</div>
+<p><strong>30B <code>tool</code> 的中間結果（前 26 題，未跑完，僅供參考）：</strong></p>
+<div class="scroll">
+<table>
+<tr><th>條件</th><th>解出 / 題數</th><th>解題率（95% 區間）</th><th>solver GPU 秒/題</th><th>總時間 秒/題</th><th>輸入 token/題</th><th>步數</th><th>結束狀態</th></tr>
+<tr><td>30B <code>tool</code></td><td class="num">13 / 26</td><td class="num">50.0%（32.1–67.9）</td><td class="num">208</td><td class="num">307</td><td class="num">約 166 萬</td><td class="num">55.4</td><td>正常 22、超出 context 4</td></tr>
+<tr><td>4B <code>codescout</code>，同 26 題</td><td class="num">3 / 26</td><td class="num">11.5%</td><td colspan="5" class="sub">成本見第 1 節（50 題平均）</td></tr>
+<tr><td>4B <code>semantic</code>，同 26 題</td><td class="num">5 / 26</td><td class="num">19.2%</td><td colspan="5"></td></tr>
+<tr><td>4B <code>oracle</code>，同 26 題</td><td class="num">6 / 26</td><td class="num">23.1%</td><td colspan="5"></td></tr>
+</table>
+</div>
+<ul>
+<li><strong>30B 明顯比 4B 強，也明顯比較貴。</strong>它每題用的 GPU 時間約是 4B 的 3.5–4 倍（208 秒對 52–61 秒），步數約 3–4 倍，但解出的題數是 4B 最佳條件的 2 倍以上。這正是論文要比較的「用大模型」對「給小模型好的 context」。</li>
+<li><strong>後 24 題的解題率預期會下降</strong>，因為 4B 在最後 18 題也明顯較低（第 2 節），所以 50% 不是最終數字。</li>
+<li><strong>有 2 筆紀錄的 token 是 0</strong>（<code>django-12143</code>、<code>django-15569</code>，和 4B 出現問題的是同樣的題目）。原因是 VM 上還是舊版的紀錄程式。這不需要重跑：跑完後我把資料複製回本機，用新版程式從對話封存檔重建（第 6 節第一項）。上表的 token 和步數是其餘 24 題的平均。</li>
+</ul>
+
+<h2>5. 還缺什麼，才能回答論文的兩個問題</h2>
+<div class="scroll">
+<table>
+<tr><th>需要的資料</th><th>誰有</th><th>狀態</th><th>沒有的話</th></tr>
+<tr><td>4B <code>tool</code>，50 題（基準線）</td><td>Victor</td><td><span class="chip wait">他說已跑完，檔案還沒拿到</span></td><td>前緣和差距補回比例都無法在 50 題上計算</td></tr>
+<tr><td>30B <code>tool</code>，50 題（上限參考）</td><td>你的 VM</td><td><span class="chip run">進行中：26 / 50，已解出 13</span></td><td>改用已發表的 45.2%，並在表上標明不是我們跑的</td></tr>
+<tr><td>4B <code>oracle-loc</code>、<code>bm25</code>，50 題</td><td>Victor</td><td><span class="chip wait">不確定跑到哪</span></td><td>主表少這兩列；決定 0012 把 <code>oracle-loc</code> 列為 E1 檢查</td></tr>
+<tr><td>30B <code>codescout</code></td><td>Victor</td><td><span class="chip none">他的卡預估 17:32 才有</span></td><td>決定 0013 本來就寫明「預算允許才跑」，可以不做</td></tr>
+</table>
+</div>
+<p><strong>請轉給 Victor 的打包指令</strong>（在他的 VM <code>cvc-dev-cpu</code> 上執行；這版會保留每題的測試報告和對話封存檔，只排除大型映像檔和測試輸出）：</p>
+<pre>cd ~/context-vs-capacity
+tar czf victor-stage2.tgz --exclude='*.tar' --exclude='test_output.txt' runs/stage2</pre>
+<p>同時請他回覆三件事：<code>tool</code>、<code>oracle-loc</code>、<code>bm25</code> 各完成幾題；他重跑過的 21 題 <code>tool</code> 兩份都要保留；他的 <code>grid.log</code> 裡有沒有 FAILED 或 NOT DONE 的題目。</p>
+
+<h2>6. 昨晚到今早修正的兩個問題</h2>
+<p><strong>（一）九筆紀錄的 token 和步數是 0，已精確補回。</strong>三題 django（<code>12143</code>、<code>13513</code>、<code>15569</code>）在三個條件下，輸出檔都沒有留下用量資料，但同一資料夾的對話封存檔有完整紀錄。我讓紀錄程式在這種情況改讀封存檔，並和伺服器自己的 token 計數器核對，兩者不同就直接報錯、不寫入。</p>
+<ul>
+<li>證據：在 168 筆正常的題次上，從封存檔算出的輸入 token、輸出 token、最長請求、工具時間，和原紀錄 168/168 相同；伺服器計數器也 168/168 相同。九筆補回的值和伺服器計數器完全相等。</li>
+<li>影響：177 筆紀錄中只有 11 筆改變。9 筆是補值；另外 2 筆是 <code>semantic</code> 的結束狀態從 <code>crash</code> 更正為「步數上限」。解題數完全不變。</li>
+<li>例子：<code>oracle</code> 的 <code>django-13513</code> 原本記為 0 token、0 步，實際是 633,587 輸入 token、27 步。少算這筆會讓 <code>oracle</code> 的平均輸入 token 低估約 1.3 萬。</li>
+<li>提交 <code>af25a23</code>；驗證代理做了破壞測試（拿掉封存檔、改掉 token 數、放兩份對話），程式都如預期報錯。</li>
+</ul>
+<p><strong>（二）前緣表裡 CodeScout 的檢索成本用錯來源，已修正。</strong>決定 0017 規定成本取自 L40S 的重新計時（每題 8.06 秒），品質取自 Stage 1 當時的 bundle。原本算前緣的程式只收一個檔案同時當成本和品質，我餵的是 Stage 1 在 L4 上的檔案（每題 14.75 秒），所以前緣表顯示 CodeScout 每題 66.3 GPU 秒，而主表是正確的 59.6。</p>
+<ul>
+<li>修法：兩個程式現在用同一個參數、同一段程式讀成本檔；品質檔另外給，而且程式會檢查它的 token 數是否等於 solver 實際拿到的 bundle，不符就報錯。</li>
+<li>連帶發現：<code>semantic</code> 的重新計時結果和 Stage 1 的 bundle 在 50 題中有 30 題不同（CodeScout 是 22 題），所以品質不能取自重新計時檔。我改從 solver 實際拿到的 bundle 重新計分；同樣的算法在 <code>codescout</code> 和 <code>oracle</code> 上和既有分數檔 50/50 完全相同。</li>
+<li>影響：主表完全不變。前緣表的 CodeScout 從 66.3 改為 59.6 GPU 秒/題；「Stage 1 品質對 Stage 2 成功率」中 <code>semantic</code> 的數字只有小數第三位的變動。</li>
+<li>提交 <code>8059438</code>；完整測試 215 個通過。</li>
+</ul>
+<details>
+<summary>Stage 1 品質和 Stage 2 成功率的關係（次要分析，目前的數字）</summary>
+<div class="scroll">
+<table>
+<tr><th>條件</th><th>題數</th><th>解出</th><th>行層級召回率：解出的題</th><th>未解出的題</th><th>相關係數 r</th><th>p</th><th>檔案層級召回率：解出的題</th><th>未解出的題</th><th>r</th><th>p</th></tr>
+<tr><td><code>codescout</code></td><td class="num">50</td><td class="num">5</td><td class="num">0.319</td><td class="num">0.172</td><td class="num">0.18</td><td class="num">0.201</td><td class="num">0.900</td><td class="num">0.468</td><td class="num">0.31</td><td class="num">0.028</td></tr>
+<tr><td><code>semantic</code></td><td class="num">50</td><td class="num">5</td><td class="num">0.672</td><td class="num">0.425</td><td class="num">0.21</td><td class="num">0.143</td><td class="num">0.700</td><td class="num">0.711</td><td class="num">−0.01</td><td class="num">0.969</td></tr>
+</table>
+</div>
+<p>目前只有 CodeScout 的檔案層級召回率和解題成功有統計上看得出的關係：解出的題平均 0.900，未解出的題 0.468。其餘都在雜訊範圍內。</p>
+</details>
+
+<h2>7. 接下來的步驟</h2>
+<ol>
+<li><strong>30B 跑完之前：</strong>我只在 VM 上讀小檔案確認進度，不做任何較重的操作，避免影響計時。</li>
+<li><strong>30B <code>tool</code> 跑完後（約 11:30）：</strong>把資料複製回本機、用新版程式重建紀錄、檢查是否有 0 token 的紀錄，然後把 30B 那一列加進表。</li>
+<li><strong>拿到 Victor 的檔案後：</strong>解開到獨立資料夾、同樣重建紀錄、核對兩邊的伺服器設定和提示版本、用我這 9 題和他的同 9 題互相比對，再產生完整主表、前緣圖和差距補回比例。</li>
+<li><strong>下午：</strong>結果報告和投影片。</li>
+</ol>
+
+<h2>8. 這段時間我自己做的決定（都可以改回）</h2>
+<ul>
+<li>紀錄缺用量時改讀對話封存檔，並且在封存檔和伺服器計數不一致時報錯而不是寫入。</li>
+<li>步數的算法改為「每個動作事件算一步，包含工具呼叫格式錯誤的那種」，在 177 筆上驗證過和原本的數字相同。</li>
+<li>前緣程式的成本和品質分成兩個參數，並加上 bundle 是否相符的檢查。</li>
+<li><code>pytest</code> 只收 <code>tests/</code> 資料夾，避免把下載回來的評分紀錄檔誤當成測試。</li>
+<li>這份報告另存新檔，昨晚的報告保留原樣當紀錄。</li>
+<li>兩個修正都只在本機提交，沒有推送；VM 和 Insomnia 上沒有改動任何東西。</li>
+<li>驗證代理另外指出兩個不影響現有資料的漏洞，我選擇先記錄、不在今天修：封存檔若只有事件被截斷而狀態檔完好，程式不會發現；一個輸出檔含多題時會被過度嚴格地拒絕（我們的流程每次只跑一題）。</li>
+</ul>
+</main>
+</body>
+</html>
