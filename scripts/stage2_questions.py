@@ -1,13 +1,20 @@
 """The spec's questions from a Stage 2 run tree: frontier (Q1), gap closed (Q2), Stage 1 link.
 
-Reads the accepted 4B and 30B attempts under --runs. `--stage1-scores CONDITION=FILE` names the
-per-task Stage 1 file of a bundle method (JSONL with `instance_id`, `gpu_s`, `file.recall` and
-`line.recall`): the same files `scripts/summarize_stage2.py` takes as `--retrieval-cost`. Their
-`gpu_s` is that condition's retrieval cost (decision 0017) and their recall is the Stage 1 quality.
+Reads the accepted 4B and 30B attempts under --runs. A bundle method needs two per-task files, and
+they are not the same file (decision 0017: cost from the re-timing, quality and bundles from Stage 1):
+
+- `--retrieval-cost CONDITION=FILE`: the re-timing on the Stage 2 card (JSONL with `instance_id` and
+  `gpu_s`), the same files `scripts/summarize_stage2.py` takes under that name.
+- `--stage1-scores CONDITION=FILE`: the Stage 1 scores of the bundle the solver received (JSONL with
+  `instance_id`, `n_tokens`, `file.recall` and `line.recall`), for the Stage 1 link. The re-timing
+  retrieved again and its output differs on some tasks, so its scores do not describe that bundle;
+  the script stops when `n_tokens` is not the run's `bundle_tokens`.
 
     .venv/bin/python scripts/stage2_questions.py --runs runs/stage2 \\
-        --stage1-scores codescout=reports/stage1/retime-l40s-50/codescout50.l40s.scores.jsonl \\
-        --stage1-scores semantic=<semantic file> --stage1-scores bm25=<bm25 file> \\
+        --retrieval-cost codescout=reports/stage1/retime-l40s-50/codescout50.l40s.scores.jsonl \\
+        --retrieval-cost semantic=<semantic re-timing> --retrieval-cost bm25=<bm25 re-timing> \\
+        --stage1-scores codescout=runs/stage1/codescout.scores.jsonl \\
+        --stage1-scores semantic=<semantic Stage 1 scores> --stage1-scores bm25=<bm25 Stage 1 scores> \\
         --figure reports/stage2/frontier.svg --out reports/stage2/questions.md
 
 Without a 30B `tool` run, pass `--published-30b-tool 0.452` (CodeScout Table 6); the output says so.
@@ -24,7 +31,12 @@ from pathlib import Path
 
 from cvc.cost import RunRecord, aggregate
 from cvc.stage2_questions import gap_closed, pareto_frontier, quality_vs_success
-from cvc.stage2_summary import RETIMED, apply_retrieval_cost, load_accepted
+from cvc.stage2_summary import (
+    RETIMED,
+    apply_retrieval_cost,
+    load_accepted,
+    read_retrieval_cost,
+)
 
 # Conditions whose prompt is built from the gold answer: shown for reference, never on the frontier.
 USES_GOLD = ("oracle", "oracle-loc")
@@ -40,7 +52,7 @@ def read_stage1_scores(path: Path, subset: Path) -> dict[str, dict[str, float]]:
     for line in path.read_text().splitlines():
         row = json.loads(line)
         scores[to_swe.get(row["instance_id"], row["instance_id"])] = {
-            "gpu_s": float(row["gpu_s"]),
+            "n_tokens": int(row["n_tokens"]),
             "line_recall": float(row["line"]["recall"]),
             "file_recall": float(row["file"]["recall"]),
         }
@@ -201,7 +213,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--runs", type=Path, required=True)
     ap.add_argument("--subset", type=Path, default=Path("data/subset50.jsonl"))
-    ap.add_argument("--stage1-scores", action="append", default=[], metavar="CONDITION=FILE")
+    ap.add_argument("--retrieval-cost", action="append", default=[], metavar="CONDITION=FILE",
+                    help="re-timed retrieval GPU-seconds per task (decision 0017)")
+    ap.add_argument("--stage1-scores", action="append", default=[], metavar="CONDITION=FILE",
+                    help="Stage 1 scores of the bundle the solver received, for the Stage 1 link")
     ap.add_argument("--published-30b-tool", type=float, metavar="RATE",
                     help="30B `tool` resolve rate to use when the run tree has no 30B `tool` run, e.g. 0.452")
     ap.add_argument("--n-boot", type=int, default=10000)
@@ -211,20 +226,31 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     expected = [json.loads(line)["original_inst_id"] for line in args.subset.read_text().splitlines()]
-    stage1 = {}
+    cost, stage1 = {}, {}
+    for item in args.retrieval_cost:
+        condition, _, path = item.partition("=")
+        cost[condition] = read_retrieval_cost(Path(path), args.subset)
     for item in args.stage1_scores:
         condition, _, path = item.partition("=")
         stage1[condition] = read_stage1_scores(Path(path), args.subset)
     records = {solver: load_accepted(args.runs, solver) for solver, _ in SOLVERS}
     everything = [r for recs in records.values() for r in recs]
     present = {r.condition for r in everything}
-    if unknown := sorted(set(stage1) - present):
-        raise ValueError(f"--stage1-scores names conditions with no accepted run in {args.runs}: {unknown}")
-    if no_cost := sorted(present & set(RETIMED) - set(stage1)):
-        raise ValueError(f"no --stage1-scores file for {no_cost}; decision 0017 takes their retrieval cost from it")
+    if unknown := sorted((set(cost) | set(stage1)) - present):
+        raise ValueError(
+            f"--retrieval-cost or --stage1-scores names conditions with no accepted run in {args.runs}: {unknown}"
+        )
+    if no_cost := sorted(present & set(RETIMED) - set(cost)):
+        raise ValueError(f"no --retrieval-cost file for {no_cost}; decision 0017 takes their cost from the re-timing")
+    for r in everything:
+        if r.condition in stage1 and stage1[r.condition][r.instance_id]["n_tokens"] != r.bundle_tokens:
+            raise ValueError(
+                f"--stage1-scores for {r.condition} does not describe the bundle the solver received: "
+                f"{r.instance_id} has {stage1[r.condition][r.instance_id]['n_tokens']} tokens there, "
+                f"and the {r.solver} run's bundle has {r.bundle_tokens}"
+            )
     if extra := sorted({r.instance_id for r in everything} - set(expected)):
         raise ValueError(f"runs for tasks outside {args.subset}: {extra}")
-    cost = {c: {t: row["gpu_s"] for t, row in rows.items()} for c, rows in stage1.items()}
     groups: dict[str, list[RunRecord]] = {}
     for solver, label in SOLVERS:
         scored = [r for r in apply_retrieval_cost(records[solver], cost) if not r.is_infra_failure]

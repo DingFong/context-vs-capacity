@@ -32,21 +32,9 @@ from cvc.stage2_summary import (
     holm,
     load_accepted,
     mcnemar,
+    read_retrieval_cost,
     summarize,
 )
-
-
-def _read_cost(path: Path, subset: Path) -> dict[str, float]:
-    to_swe = {}
-    for line in subset.read_text().splitlines():
-        row = json.loads(line)
-        to_swe[row["instance_id"]] = row["original_inst_id"]
-    cost = {}
-    for line in path.read_text().splitlines():
-        row = json.loads(line)
-        cost[to_swe.get(row["instance_id"], row["instance_id"])] = float(row["gpu_s"])
-    return cost
-
 
 # Decision 0012: the primary comparisons are each bundle condition against `tool`, Holm-corrected
 # across them. Other conditions (`oracle-loc`, the E1 check) are compared without a correction.
@@ -171,7 +159,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     cost = {}
     for item in args.retrieval_cost:
         condition, _, path = item.partition("=")
-        cost[condition] = _read_cost(Path(path), args.subset)
+        cost[condition] = read_retrieval_cost(Path(path), args.subset)
     records = load_accepted(args.runs, args.solver)
     present = {r.condition for r in records}
     if unknown := sorted(set(cost) - present):

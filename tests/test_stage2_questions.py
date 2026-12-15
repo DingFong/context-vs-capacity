@@ -28,11 +28,15 @@ def _load_module():
     return mod
 
 
+BUNDLE_TOKENS = 700
+
+
 def _rec(iid, condition, resolved, solver="4b", gpu_s=10.0):
     return RunRecord(
         instance_id=iid, solver=solver, condition=condition, resolved=resolved, status="ok",
         gpu_s=gpu_s, wall_s=3 * gpu_s, setup_s=1.0, in_tokens=100, out_tokens=10, steps=5,
         peak_mem_gb=10.0, retrieval_gpu_s=0.0, tool_time_s=12.0,
+        bundle_tokens=0 if condition == "tool" else BUNDLE_TOKENS,
     )
 
 
@@ -97,12 +101,19 @@ def _write(tmp_path, records, tasks):
         (d / "record.jsonl").write_text(json.dumps(record_to_json(r)) + "\n")
     subset = tmp_path / "subset.jsonl"
     subset.write_text("".join(json.dumps({"instance_id": f"cb-{t}", "original_inst_id": t}) + "\n" for t in tasks))
+    # Two files on purpose: the bundle the solver received was scored in Stage 1 (its own `gpu_s`, 99 s here,
+    # is not the cost to report), and the retrieval was timed again on the Stage 2 card (5 s, decision 0017).
     scores = tmp_path / "codescout.scores.jsonl"
     scores.write_text("".join(
-        json.dumps({"instance_id": f"cb-{t}", "gpu_s": 5.0, "file": {"recall": 1.0 if i < 2 else 0.0}, "line": {"recall": 0.5 if i < 2 else 0.0}}) + "\n"
+        json.dumps({
+            "instance_id": f"cb-{t}", "gpu_s": 99.0, "n_tokens": BUNDLE_TOKENS,
+            "file": {"recall": 1.0 if i < 2 else 0.0}, "line": {"recall": 0.5 if i < 2 else 0.0},
+        }) + "\n"
         for i, t in enumerate(tasks)
     ))
-    return ["--runs", str(runs), "--subset", str(subset), "--n-boot", "100"], scores
+    cost = tmp_path / "codescout.retimed.jsonl"
+    cost.write_text("".join(json.dumps({"instance_id": f"cb-{t}", "gpu_s": 5.0}) + "\n" for t in tasks))
+    return ["--runs", str(runs), "--subset", str(subset), "--n-boot", "100"], scores, cost
 
 
 def _tables(text):
@@ -125,11 +136,13 @@ def test_script_prints_frontier_gap_closed_and_stage1_link(tmp_path, capsys):
     recs += [_rec(t, "codescout", i < 2, gpu_s=40.0) for i, t in enumerate(tasks)]
     recs += [_rec(t, "oracle", i < 4, gpu_s=20.0) for i, t in enumerate(tasks)]
     recs += [_rec(t, "tool", i < 5, solver="30b", gpu_s=300.0) for i, t in enumerate(tasks)]
-    args, scores = _write(tmp_path, recs, tasks)
+    args, scores, cost = _write(tmp_path, recs, tasks)
     figure = tmp_path / "frontier.svg"
-    assert _load_module().main([*args, "--stage1-scores", f"codescout={scores}", "--figure", str(figure)]) == 0
+    args += ["--retrieval-cost", f"codescout={cost}", "--stage1-scores", f"codescout={scores}"]
+    assert _load_module().main([*args, "--figure", str(figure)]) == 0
     frontier, gap, link = _tables(capsys.readouterr().out)
-    # codescout costs 40 + 5 retrieval GPU-s per task and beats 4B tool on both axes; oracle is a reference row.
+    # codescout costs 40 + 5 retrieval GPU-s per task (the re-timed 5 s, not the 99 s in the Stage 1 file)
+    # and beats 4B tool on both axes; oracle is a reference row.
     assert frontier["4B codescout"]["GPU-s per task"] == "45.0"
     assert frontier["4B codescout"]["On the frontier (GPU-s)"] == "yes"
     assert frontier["4B tool"]["On the frontier (GPU-s)"] == "no"
@@ -145,7 +158,7 @@ def test_script_prints_frontier_gap_closed_and_stage1_link(tmp_path, capsys):
 def test_script_labels_the_published_rate_when_there_is_no_30b_run(tmp_path, capsys):
     tasks = [f"t{i}" for i in range(10)]
     recs = [_rec(t, "tool", i < 1) for i, t in enumerate(tasks)] + [_rec(t, "oracle", i < 2) for i, t in enumerate(tasks)]
-    args, _ = _write(tmp_path, recs, tasks)
+    args, _, _ = _write(tmp_path, recs, tasks)
     with pytest.raises(ValueError, match="--published-30b-tool"):
         _load_module().main(args)
     assert _load_module().main([*args, "--published-30b-tool", "0.452"]) == 0
@@ -154,12 +167,27 @@ def test_script_labels_the_published_rate_when_there_is_no_30b_run(tmp_path, cap
     assert _tables(text)[1]["oracle"]["Gap closed (95% interval)"].startswith("0.28 (")
 
 
-def test_script_refuses_a_retimed_condition_without_its_stage1_file(tmp_path):
+def test_script_refuses_a_retimed_condition_without_its_cost_file(tmp_path):
     tasks = ["t1", "t2"]
     recs = [_rec(t, "tool", False) for t in tasks] + [_rec(t, "codescout", False) for t in tasks]
-    args, _ = _write(tmp_path, recs, tasks)
-    with pytest.raises(ValueError, match="codescout"):
-        _load_module().main([*args, "--published-30b-tool", "0.452"])
+    args, scores, _ = _write(tmp_path, recs, tasks)
+    # The Stage 1 scores carry a `gpu_s` too, but it is not the re-timed cost and must not stand in for it.
+    with pytest.raises(ValueError, match=r"no --retrieval-cost file for \['codescout'\]"):
+        _load_module().main([*args, "--published-30b-tool", "0.452", "--stage1-scores", f"codescout={scores}"])
+
+
+def test_script_refuses_stage1_scores_of_a_bundle_the_solver_did_not_receive(tmp_path):
+    tasks = ["t1", "t2"]
+    recs = [_rec(t, "tool", False) for t in tasks] + [_rec(t, "codescout", False) for t in tasks]
+    args, scores, cost = _write(tmp_path, recs, tasks)
+    rows = [json.loads(line) for line in scores.read_text().splitlines()]
+    rows[1]["n_tokens"] = BUNDLE_TOKENS + 1  # e.g. the scores of the re-timed retrieval, whose output differs
+    scores.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    with pytest.raises(ValueError, match=r"t2.*701 tokens.*700"):
+        _load_module().main([
+            *args, "--published-30b-tool", "0.452",
+            "--retrieval-cost", f"codescout={cost}", "--stage1-scores", f"codescout={scores}",
+        ])
 
 
 def test_frontier_note_says_when_rows_are_on_different_tasks_even_with_equal_counts():

@@ -59,6 +59,19 @@ def check_scores(root: Path, solver: str) -> list[tuple[str, str]]:
     return unreported
 
 
+def read_retrieval_cost(path: Path, subset: Path) -> dict[str, float]:
+    """Per-task retrieval GPU-seconds from a re-timing file, keyed by the SWE-bench id `subset` maps to."""
+    to_swe = {}
+    for line in subset.read_text().splitlines():
+        row = json.loads(line)
+        to_swe[row["instance_id"]] = row["original_inst_id"]
+    cost = {}
+    for line in path.read_text().splitlines():
+        row = json.loads(line)
+        cost[to_swe.get(row["instance_id"], row["instance_id"])] = float(row["gpu_s"])
+    return cost
+
+
 def apply_retrieval_cost(
     records: Sequence[RunRecord], cost: Mapping[str, Mapping[str, float]]
 ) -> list[RunRecord]:
