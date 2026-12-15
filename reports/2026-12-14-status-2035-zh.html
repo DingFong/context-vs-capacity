@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Context vs. Capacity：目前進度與接下來要做的事（2026-12-14 20:35 EST）</title>
+<style>
+  :root {
+    --bg: #fbfaf7; --panel: #ffffff; --ink: #1d1f23; --muted: #5d636e; --line: #dcd9d1;
+    --done-bg: #e3f1e6; --done-ink: #1f5c33; --run-bg: #e2ecfa; --run-ink: #1c4a8a;
+    --wait-bg: #fbf0d3; --wait-ink: #6f5206; --none-bg: #f7dfdc; --none-ink: #8a2419;
+    --accent: #1c4a8a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16181c; --panel: #1e2126; --ink: #e8e6e1; --muted: #a2a8b3; --line: #343841;
+      --done-bg: #1c3a26; --done-ink: #a5dcb5; --run-bg: #1b2f4d; --run-ink: #a9c8f5;
+      --wait-bg: #40340f; --wait-ink: #efd58a; --none-bg: #4a211c; --none-ink: #f3b2a9;
+      --accent: #a9c8f5;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.65 -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 1.6rem; line-height: 1.3; margin: 0 0 6px; text-wrap: balance; }
+  h2 { font-size: 1.2rem; margin: 40px 0 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+  p { margin: 8px 0; max-width: 78ch; }
+  li { margin: 4px 0; max-width: 78ch; }
+  .sub { color: var(--muted); font-size: 0.92rem; }
+  .lead { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--accent);
+    border-radius: 6px; padding: 14px 18px; margin: 18px 0; }
+  .lead p, .lead li { max-width: none; }
+  .scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); margin: 10px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+  th, td { padding: 8px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+  th { font-weight: 600; color: var(--muted); font-size: 0.82rem; white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .chip { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; white-space: nowrap; }
+  .done { background: var(--done-bg); color: var(--done-ink); }
+  .run { background: var(--run-bg); color: var(--run-ink); }
+  .wait { background: var(--wait-bg); color: var(--wait-ink); }
+  .none { background: var(--none-bg); color: var(--none-ink); }
+  code { font: 0.86em ui-monospace, SFMono-Regular, Menlo, monospace;
+    background: color-mix(in srgb, var(--line) 45%, transparent); padding: 1px 4px; border-radius: 3px; }
+  blockquote { margin: 8px 0; padding: 8px 14px; border-left: 3px solid var(--line); background: var(--panel); max-width: 78ch; }
+</style>
+</head>
+<body>
+<main>
+<h1>目前進度與接下來要做的事</h1>
+<p class="sub">Context vs. Capacity · 數據讀取時間 2026-12-14 20:35 EST · 全部（含投影片）12/15 交 · 目標：12/15 中午前有可比較的數據</p>
+
+<div class="lead">
+<p><strong>現在在做：</strong>兩台 VM 各跑一條線，一次只跑一題。你的 VM（<code>cvc-dev-cpu-2</code>）正在跑 4B 的三個條件，已完成 72/150 題次、0 失敗，約 00:10–00:50 跑完。Victor 的 VM（<code>cvc-dev-cpu</code>）正在跑 4B 的 <code>oracle-loc</code>。</p>
+<p><strong>接下來：</strong>你的 VM 跑完 4B 後自動等 30B 伺服器，拿到顯示卡後自動跑 30B 的 50 題。明早我把兩邊結果合成比較表，中午前給你，下午做投影片。</p>
+<p><strong>最大的不確定：</strong>30B 伺服器還在 Insomnia 排隊。排程器的預估開始時間今晚在 03:20、05:20、04:00 之間變動，所以中午時 30B 那一列很可能只有部分題數。</p>
+</div>
+
+<h2>1. 最終比較表的每一列，現在到哪裡</h2>
+<p>表的每一列是一個「條件」：給解題模型什麼樣的背景資料。全部用同樣的 50 題。</p>
+<div class="scroll"><table>
+<tr><th>條件</th><th>意思</th><th>模型</th><th>誰跑</th><th>現況</th><th>預計完成</th></tr>
+<tr><td><code>tool</code></td><td>基準：不給資料，模型自己用工具找程式碼</td><td>4B</td><td>Victor</td><td><span class="done">他說已跑完</span></td><td>—</td></tr>
+<tr><td><code>oracle-loc</code></td><td>給正確的檔案與函式位置。用來對照 CodeScout 論文的數字（13.4% → 19.6%）</td><td>4B</td><td>Victor</td><td><span class="run">跑中</span>（20:30 看到他的行程）</td><td>他的伺服器 03:19 到期</td></tr>
+<tr><td><code>codescout</code></td><td>給 CodeScout（一個找程式碼的小模型）找到的片段</td><td>4B</td><td>你</td><td><span class="run">24/50</span>，解出 3</td><td>約 00:10–00:50</td></tr>
+<tr><td><code>semantic</code></td><td>給語意搜尋找到的片段</td><td>4B</td><td>你</td><td><span class="run">24/50</span>，解出 4</td><td>約 00:10–00:50</td></tr>
+<tr><td><code>oracle</code></td><td>給正確答案所在的程式碼片段（上限）</td><td>4B</td><td>你</td><td><span class="run">24/50</span>，解出 5</td><td>約 00:10–00:50</td></tr>
+<tr><td><code>tool</code></td><td>大模型的基準（「容量」那一邊）</td><td>30B FP8</td><td>你</td><td><span class="wait">等顯示卡</span> 0/50</td><td>開始後 5–8.5 小時</td></tr>
+</table></div>
+<p class="sub">不做的：<code>bm25</code>、30B 加背景資料、RepoMap（決策 0012、0024）。Victor 兩列的題數我看不到（他的資料夾不對其他帳號開放），需要他回報。</p>
+
+<h2>2. 目前看到的數字（未完成，只能當方向參考）</h2>
+<div class="scroll"><table>
+<tr><th>條件（4B）</th><th>完成題數</th><th>解出</th><th>解題 GPU 秒／題</th><th>檢索 GPU 秒／題</th><th>狀態</th></tr>
+<tr><td><code>codescout</code></td><td class="num">24</td><td class="num">3</td><td class="num">60.5</td><td class="num">8.1</td><td>正常 23、超過上下文長度 1</td></tr>
+<tr><td><code>semantic</code></td><td class="num">24</td><td class="num">4</td><td class="num">49.4</td><td class="num">64.9</td><td>正常 21、超過上下文長度 2、到步數上限 1</td></tr>
+<tr><td><code>oracle</code></td><td class="num">24</td><td class="num">5</td><td class="num">59.4</td><td class="num">0</td><td>正常 21、超過上下文長度 3</td></tr>
+</table></div>
+<ul>
+<li><strong>成本的方向已經看得出來：</strong><code>semantic</code> 的檢索成本（64.9 秒）比解題本身還貴，CodeScout 的檢索很便宜（8.1 秒）。檢索成本來自各方法在 L40S 上對同 50 題的重新計時（PR #43、PR #44）。</li>
+<li><strong>解題數的差距還不能解讀。</strong>3、4、5 題的差別在雜訊範圍內，理由見下一節。</li>
+</ul>
+
+<h2>3. 今晚新發現：同一種條件由兩個人各跑一次，成本一致，解題數差了幾題</h2>
+<p>Siri 今晚開了 PR #45：她 12/12 自己先跑過 4B <code>semantic</code> 33 題（她註明這不是正式結果）。我拿它跟你的正式結果比了兩邊都有的 23 題：</p>
+<div class="scroll"><table>
+<tr><th>比較項目</th><th>Siri 的預跑</th><th>你的正式跑</th><th>說明</th></tr>
+<tr><td>解出題數（23 題中）</td><td class="num">7</td><td class="num">4</td><td>23 題中 18 題結果相同，5 題不同</td></tr>
+<tr><td>解題 GPU 秒（兩邊都正常的 18 題平均）</td><td class="num">45.7</td><td class="num">44.9</td><td>幾乎一樣</td></tr>
+</table></div>
+<ul>
+<li><strong>好消息：</strong>GPU 成本的量測在兩個人、兩台 VM、不同天之間是一致的。成本是我們的主要結論，這一點站得住。</li>
+<li><strong>要注意：</strong>解題數不穩定，4B 各條件之間差 1–3 題不能說是方法的差別。就算不看這次比對，50 題、解題率 10–20% 時，光是抽樣誤差就約 2–3 題。投影片上要寫明「每個條件只跑一次、50 題」。</li>
+<li><strong>這 5 題的差異有兩個來源，這個樣本分不開：</strong>
+  <ul>
+  <li>輸入內容不同。她的預跑用 L40S 重跑出來的檢索排名，正式跑用 Stage 1 的排名（決策 0017 規定的，她自己的報告也這樣寫）。輸入大小不同的 13 題裡，結果不同的有 4 題。</li>
+  <li>模型每次跑的過程不完全一樣。輸入大小相同的 10 題裡，結果相同的有 9 題，但步數完全相同的只有 2 題（例如同一題一邊 27 步、一邊 10 步）。</li>
+  </ul></li>
+<li><strong>正式跑的設定是對的，不需要改。</strong>PR #45 只當交叉檢查，不進正式表。</li>
+</ul>
+
+<h2>4. 從現在到交件的時間表</h2>
+<div class="scroll"><table>
+<tr><th>時間（EST）</th><th>發生什麼</th><th>需要人嗎</th></tr>
+<tr><td>現在 → 約 00:10–00:50</td><td>你的 VM 跑完 4B 三個條件剩下的 78 題次</td><td>不用</td></tr>
+<tr><td>之後約 45 分鐘</td><td>VM 上的驅動程式等 30B 模型出現；4B 伺服器閒置 45 分鐘後自己結束</td><td>不用</td></tr>
+<tr><td>03:19</td><td>Victor 的伺服器時限到（他下一個伺服器排在 09:00）</td><td>Victor</td></tr>
+<tr><td>約 03:20–05:20（估計）</td><td>30B 伺服器拿到顯示卡，自動連上 VM，開始跑 30B 50 題（每題 6–10 分鐘）</td><td>不用</td></tr>
+<tr><td>12/15 早上</td><td>我：抓回兩邊結果、修狀態標籤的程式錯誤、產生比較表、做一次獨立驗證</td><td>你要開電腦並連上 Insomnia；Victor 要給壓縮檔</td></tr>
+<tr><td>12/15 11:00 前</td><td>給你比較表（HTML）。30B 用當時已完成的題數</td><td>—</td></tr>
+<tr><td>12/15 下午</td><td>投影片</td><td>全組</td></tr>
+<tr><td>12/15 20:36</td><td><code>cvc-dev-cpu-2</code> 自動關機</td><td>—</td></tr>
+</table></div>
+
+<h2>5. 風險與備案</h2>
+<div class="scroll"><table>
+<tr><th>風險</th><th>現況</th><th>備案</th></tr>
+<tr><td>30B 伺服器太晚拿到卡</td><td>全部 16 張 L40S 都有人用，前面有優先權較高的工作；預估時間今晚一直在變</td><td>中午用已完成的題數，表上標明題數；完全沒有的話用論文公布的 45.2% 加註</td></tr>
+<tr><td>Insomnia 班級共用儲存空間滿了</td><td>15T 只剩 28G；我的 313 題重測因此在 19:54 停掉</td><td>30B 工作的紀錄檔已改寫到你的 home 目錄，啟動時要寫的小檔案已預先建好。4B 伺服器的紀錄檔還在滿的空間上</td></tr>
+<tr><td>Victor 的結果不在 GitHub 上</td><td>結果資料夾 <code>runs/</code> 被 git 忽略</td><td>請他打包成壓縮檔傳來</td></tr>
+<tr><td>Victor 12/12 跑的 34 題 <code>tool</code> 可能有別人同時在那台 VM 上跑</td><td>是我的推論，未證實</td><td>他有時間就重跑那 34 題</td></tr>
+<tr><td>狀態標籤的程式錯誤</td><td>跑到 100 步上限的題目被標成 <code>crash</code>；不影響解題數和成本</td><td>明早先寫會失敗的測試再修，兩邊紀錄重新標記</td></tr>
+<tr><td>失敗的 4B 題不會自動重試</td><td>目前 0 失敗</td><td>有失敗的話明早再排一個 4B 伺服器補跑</td></tr>
+<tr><td>Stage 1 表的計時只有 50 題</td><td>決策 0025（今晚記錄）</td><td>表上寫明「品質 313 題、計時 50 題」</td></tr>
+</table></div>
+
+<h2>6. 每個人做了什麼、GitHub 上有什麼</h2>
+<div class="scroll"><table>
+<tr><th>誰</th><th>做了什麼</th><th>在哪裡</th></tr>
+<tr><td>你</td><td>CodeScout 在 L40S 重新計時（50 題）；第二台 VM 與自動驅動程式；正在跑 4B 三個條件</td><td>PR #44（未合併）；分支 <code>stage2-grid-cpu2</code>（已推送，未開 PR）</td></tr>
+<tr><td>Victor</td><td>4B <code>tool</code>（他說跑完）、4B <code>oracle-loc</code>（跑中）</td><td>GitHub 上沒有他的分支；結果在他的 VM 帳號裡</td></tr>
+<tr><td>Siri</td><td><code>semantic</code> 在 L40S 重新計時（50 題）；12/12 的 <code>semantic</code> 預跑 33 題</td><td>PR #43、PR #45（都未合併）</td></tr>
+<tr><td>Byeolah</td><td>BM25 在 L40S 重新計時（50 題）</td><td>PR #41（未合併）</td></tr>
+</table></div>
+
+<h2>7. 需要你做的事</h2>
+<ol>
+<li><strong>轉告 Victor（三件事）：</strong>
+<blockquote>(1) 你的 tool 和 oracle-loc 各跑完幾題？oracle-loc 03:19 前跑得完嗎？<br>(2) 跑完後請把結果打包傳給我：<code>tar czf victor-stage2.tgz runs/stage2 --exclude='*.tar' --exclude='*/logs/*'</code>，每題要有 record.jsonl、exit-code、infer 底下的 output.jsonl。<br>(3) Insomnia 的 /insomnia001/depts/edu 共用空間滿了，我有一個工作因為 Disk quota exceeded 掛掉，你的工作如果寫到那裡也可能失敗。</blockquote></li>
+<li><strong>轉告 Siri：</strong>
+<blockquote>謝謝 PR #45，我們會拿它來交叉檢查。正式表的 semantic 成本會用 PR #43 的檔案。Victor 在 cvc-dev-cpu 計時的時候請不要在那台跑東西。另外共用空間滿了（同上）。</blockquote></li>
+<li><strong>明早：</strong>開電腦後重新建立 Insomnia 的連線（跟今天一樣的 <code>ssh -M -S ~/.ssh/cvc-session/insomnia</code>），我就能繼續。</li>
+</ol>
+
+<h2>8. 我今晚動過的東西（都可以還原）</h2>
+<ul>
+<li>30B 排隊工作 <code>14413511</code>：最早開始時間從 22:30 改成立刻（這件事我沒先問你）；紀錄檔改寫到你的 home 目錄；預先建好啟動時要寫的小檔案。</li>
+<li>沒有重送 313 題重測；已完成的 182 題留在 Insomnia 上。</li>
+<li>新增決策 0025（重測只做 50 題），本機已 commit，尚未推送。</li>
+<li>VM 上只做了讀取，沒有啟動或停止任何東西。Victor 的 VM 只看了行程列表。</li>
+</ul>
+</main>
+</body>
+</html>
