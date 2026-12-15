@@ -53,10 +53,10 @@
 <body>
 <main>
 <h1>最後一次總檢查：論文目標、實驗、目前結果</h1>
-<p class="sub">Context vs. Capacity · 數據讀取時間 2026-12-14 21:55–22:15 EST · 修正狀態更新於 22:35 EST · 全部（含投影片）12/15 交 · 目標：12/15 中午前有可比較的數據</p>
+<p class="sub">Context vs. Capacity · 數據讀取時間 2026-12-14 21:55–22:15 EST · 修正狀態更新於 22:16 EST · 全部（含投影片）12/15 交 · 目標：12/15 中午前有可比較的數據</p>
 
 <div class="lead">
-<p><strong>結論一：正在跑的實驗沒有發現需要重跑的問題。</strong>你的 VM（<code>cvc-dev-cpu-2</code>）4B 三個條件已完成 100/150 題次、0 失敗、0 斷線，三個條件用的伺服器設定完全一樣，預計 00:35–00:50 跑完。實驗設計和論文的目標、和已記錄的決定都一致。</p>
+<p><strong>結論一：正在跑的實驗沒有發現需要重跑的問題。</strong>你的 VM（<code>cvc-dev-cpu-2</code>）4B 三個條件在 22:16 已進行到 107/150 題次、0 失敗、0 斷線，三個條件用的伺服器設定完全一樣，預計 23:45–00:30 跑完。實驗設計和論文的目標、和已記錄的決定都一致。</p>
 <p><strong>結論二：問題出在「算表的程式」，共 7 項，全部已對照真實資料確認。</strong>它們都不影響已經存下來的原始輸出，所以不用重跑任何題目，修好程式重算即可。其中最嚴重的一項會讓「記憶體成本」的比較結果正負號顛倒。<strong>今晚已修好第 1、5、6 項</strong>（每項先寫會失敗的測試再改，全部 171 個測試通過），另外加了一道「紀錄和測試報告必須一致」的檢查；第 2、3、4、7 項排在明早。詳見第 4 節。</p>
 <p><strong>結論三：目前的數字合理，但差距在統計上分不出來。</strong>32 題中解出 4 題（CodeScout）、5 題（semantic）、7 題（oracle），都落在已發表的 4B 範圍（13.4%–19.6%）附近。跑滿 50 題也多半分不出解題率的高下；能站得住的是「成本」的比較，這也是決定 0012 原本就設定的報告方式。</p>
 <p><strong>需要你做的只有一件事：</strong>把第 5 節那條修正過的打包指令轉給 Victor。原本草擬的寫法會漏掉每題的測試報告檔。</p>
@@ -67,7 +67,7 @@
 <div class="scroll">
 <table>
 <tr><th>論文需要的東西</th><th>靠哪個實驗</th><th>現況</th><th>說明</th></tr>
-<tr><td>4B 配三種上下文的解題率與成本</td><td>4B <code>codescout</code>、<code>semantic</code>、<code>oracle</code>（你的 VM）</td><td><span class="chip run">跑到 100/150</span></td><td>約 00:35–00:50 跑完。<code>oracle</code> 是把標準答案的位置直接給模型，當作上限，不是做得到的方法。</td></tr>
+<tr><td>4B 配三種上下文的解題率與成本</td><td>4B <code>codescout</code>、<code>semantic</code>、<code>oracle</code>（你的 VM）</td><td><span class="chip run">跑到 107/150</span></td><td>約 23:45–00:30 跑完。<code>oracle</code> 是把標準答案的位置直接給模型，當作上限，不是做得到的方法。</td></tr>
 <tr><td>比較的基準線</td><td>4B <code>tool</code>（Victor 的 VM）</td><td><span class="chip wait">Victor 說已跑完，未驗證</span></td><td><code>tool</code> 是不給任何上下文、讓模型自己找。事先定好的主要比較全部是「某條件對 <code>tool</code>」，所以這一列是整張表的關鍵，明早拿到檔案要先驗。</td></tr>
 <tr><td>和已發表數字對照（合理性檢查）</td><td>4B <code>tool</code>、<code>oracle-loc</code>（Victor）</td><td><span class="chip run">oracle-loc 進行中</span></td><td>對照 13.4% 與 19.6%。22:00 看到他的 VM 正在跑 <code>oracle-loc</code>。</td></tr>
 <tr><td>BM25 那一列</td><td>4B <code>bm25</code>（Victor，決定 0026）</td><td><span class="chip wait">排在 oracle-loc 之後</span></td><td>你的 VM 已有前 9 題可以補位。</td></tr>
@@ -102,7 +102,7 @@
 <div class="scroll">
 <table>
 <tr><th>檢查</th><th>結果</th><th>依據</th></tr>
-<tr><td>VM 上的執行紀錄</td><td><span class="chip done">通過</span></td><td>22:01 讀到 100 筆完成、0 失敗、0 斷線。</td></tr>
+<tr><td>VM 上的執行紀錄</td><td><span class="chip done">通過</span></td><td>22:01 讀到 100 筆、22:16 讀到 107 筆，都是 0 失敗、0 斷線。</td></tr>
 <tr><td>三個條件的設定是否一致</td><td><span class="chip done">通過</span></td><td>每個條件只有一種伺服器設定；排隊時間 ≤ 0.01 秒；沒有 GPU 秒大於總時間的紀錄。</td></tr>
 <tr><td>成本檔是否涵蓋同樣 50 題</td><td><span class="chip done">通過</span></td><td>CodeScout、semantic、BM25 三個重新計時的檔案都剛好是 <code>data/subset50.jsonl</code> 的 50 題。</td></tr>
 <tr><td>解題率、區間、成本、McNemar 檢定的計算</td><td><span class="chip done">通過</span></td><td>獨立的驗證代理不使用我們的程式庫重算一次，六個條件全部吻合。</td></tr>
