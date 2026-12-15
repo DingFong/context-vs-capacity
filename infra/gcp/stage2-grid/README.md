@@ -112,6 +112,16 @@ When the queue ends, `grid.log` lists every run that is not done, and every scor
 
 A tunnel that dropped and came back within the client's retries does not fail a run but makes its wall time longer. The server job's log on Insomnia (`split-test/vllm-<job>.out`) prints `tunnel up` with a time whenever it reconnects; compare those times with the attempts' `infer-start.epoch` and `infer-end.epoch` and rerun any run that overlaps one.
 
+## After a fix to the record step
+
+Each `record.jsonl` was written on the VM by `scripts/run_stage2.py record` as that script was when the run finished. After a fix to that step, rebuild the records on a copy of the run tree that still has each attempt's raw files (`output.jsonl`, `before.prom`, `after.prom`, the scorer's `<solver>.stage2-<suffix>.json`), on a machine that is not running a timed job:
+
+```bash
+PYTHONPATH=src .venv/bin/python infra/gcp/stage2-grid/rerecord.py <copy of runs/stage2> --solver 4b --stage1 runs/stage1
+```
+
+It prints every field that changes, one line per field (`tool/django__django-15930.4b.<suffix>: status 'crash' -> 'max_steps'`), and writes nothing. Add `--write` to replace the records; each old file stays next to the new one as `record.jsonl.before-rerecord`. Only accepted attempts (exit code 0) are rebuilt, and a record step that fails stops the script with the attempt's name.
+
 ## Teardown
 
 Remove the key line from `~/.ssh/authorized_keys` on the VM and delete the key pair on Insomnia. Copy `~/cvc-stage2/runs/stage2` off the VM before deleting it. Delete the VM, its disk and the address `cvc-dev-cpu-2-ip` when Stage 2 is finished; a stopped VM still pays for the disk and the address.
