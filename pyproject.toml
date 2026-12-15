@@ -31,6 +31,9 @@ semantic = [
 ]
 
 [tool.pytest.ini_options]
+# Only `tests/`: a copy of a run tree under `runs/` holds scorer logs named `test_output.txt`, which a
+# bare `pytest` would otherwise collect and run as doctests.
+testpaths = ["tests"]
 addopts = "-m 'not network and not model'"
 markers = [
     "network: needs internet (Hugging Face downloads)",

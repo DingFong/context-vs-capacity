@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import tarfile
 from collections.abc import Mapping, Sequence
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from cvc.cost import (
@@ -102,8 +103,42 @@ def _extract_openhands_usage(row: Mapping[str, Any], *, infra_error: bool = Fals
                     longest = max(longest, int(usage.get("per_turn_token") or 0))
     if not longest and (in_tok or out_tok) and not infra_error:
         raise ValueError(f"missing per-request token usage for {row.get('instance_id')}")
-    steps = sum(1 for ev in history if isinstance(ev, Mapping) and "action" in ev)
+    # A tool call that failed validation is an ActionEvent with no action: `"action": null` in an
+    # output row, no `action` key in the conversation archive. It is a step in both.
+    steps = sum(
+        1 for ev in history if isinstance(ev, Mapping) and ("action" in ev or ev.get("kind") == "ActionEvent")
+    )
     return in_tok, out_tok, longest, steps
+
+
+def _row_from_conversation_archive(row: Mapping[str, Any], archive: Path) -> dict[str, Any]:
+    """Return `row` with the token totals and the events that the harness's conversation archive holds.
+
+    The archive (`conversations/<task>.tar.gz` next to `output.jsonl`) is the agent server's own copy
+    of the conversation: `base_state.json` with the final token counts and one `events/event-NNNNN-*.json`
+    per event. On 2026-12-15, 168 of 168 4B runs with a complete output row had the same tokens, longest
+    request, steps and tool time in both places.
+    """
+    states: list[Mapping[str, Any]] = []
+    events: list[tuple[str, dict[str, Any]]] = []
+    with tarfile.open(archive) as tf:
+        for member in tf.getmembers():
+            name = PurePosixPath(member.name)
+            if not member.isfile():
+                continue
+            if name.name == "base_state.json":
+                states.append(json.loads(tf.extractfile(member).read()))
+            elif name.parent.name == "events" and name.name.startswith("event-") and name.suffix == ".json":
+                events.append((name.name, json.loads(tf.extractfile(member).read())))
+    if len(states) != 1 or not events:
+        raise ValueError(f"{archive}: expected one base_state.json and its events, found {len(states)} and {len(events)}")
+    usages = [
+        stats["accumulated_token_usage"]
+        for stats in states[0]["stats"]["usage_to_metrics"].values()
+        if isinstance(stats.get("accumulated_token_usage"), Mapping)
+    ]
+    totals = {key: sum(int(u.get(key) or 0) for u in usages) for key in ("prompt_tokens", "completion_tokens")}
+    return {**row, "metrics": {"accumulated_token_usage": totals}, "history": [ev for _, ev in sorted(events)]}
 
 
 def _cmd_prepare(args: argparse.Namespace) -> int:
@@ -182,6 +217,34 @@ def _expected_statements(path: Path, condition: str) -> dict[str, str]:
     return statements
 
 
+def _row_without_usage(
+    row: Mapping[str, Any], archive: Path, delta: Mapping[str, float | int | None], n_rows: int
+) -> Mapping[str, Any]:
+    """Handle an output row with no token usage: fill it from the conversation archive, or stop.
+
+    The row is returned unchanged only when nothing says the solver was used: the archive is missing
+    or empty too, and the server counters (when given) show no answered request.
+    """
+    inst_id = row.get("instance_id")
+    filled = _row_from_conversation_archive(row, archive) if archive.is_file() else row
+    in_tok, out_tok = _extract_openhands_usage(filled, infra_error=True)[:2]
+    if not in_tok and not out_tok:
+        if delta.get("requests"):
+            raise ValueError(
+                f"{inst_id}: the server answered {delta['requests']} request(s) but no token usage is in the "
+                f"output row or in {archive}"
+            )
+        return row
+    counted = (delta.get("prompt_tokens"), delta.get("generation_tokens"))
+    if n_rows == 1 and None not in counted and counted != (in_tok, out_tok):
+        raise ValueError(
+            f"{inst_id}: the conversation archive has {in_tok} prompt and {out_tok} completion tokens, "
+            f"the server counted {counted[0]} and {counted[1]}"
+        )
+    print(f"{inst_id}: the output row has no token usage; tokens and events read from {archive}")
+    return filled
+
+
 def _cmd_record(args: argparse.Namespace) -> int:
     rows = [json.loads(line) for line in args.output.read_text().splitlines() if line.strip()]
     if not rows:
@@ -209,6 +272,7 @@ def _cmd_record(args: argparse.Namespace) -> int:
     per_task_decode = 0.0
     per_task_queue = 0.0
     metrics_reset = False
+    delta: dict[str, float | int | None] = {}
     if before is not None and after is not None:
         try:
             delta = vllm_metrics_delta(before, after)
@@ -222,6 +286,8 @@ def _cmd_record(args: argparse.Namespace) -> int:
     records: list[RunRecord] = []
     for row in rows:
         inst_id = str(row["instance_id"])
+        if not any(_extract_openhands_usage(row, infra_error=True)[:2]):
+            row = _row_without_usage(row, args.output.parent / "conversations" / f"{inst_id}.tar.gz", delta, len(rows))
         infra_reason = classify_infra_failure(row, before, after)
         if metrics_reset and infra_reason is None:
             infra_reason = "vllm_counter_reset"

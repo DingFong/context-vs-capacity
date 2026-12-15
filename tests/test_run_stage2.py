@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import importlib.util
+import io
 import json
+import tarfile
 from pathlib import Path
 
 import pytest
 
 from cvc.bundle import Bundle, Span, bundle_to_json
-from cvc.cost import load_records
+from cvc.cost import estimate_peak_mem_gb, load_records
 
 SCRIPT_PATH = Path(__file__).resolve().parents[1] / "scripts" / "run_stage2.py"
 
@@ -353,3 +355,105 @@ def test_record_labels_the_pinned_forks_step_limit_event_as_max_steps(tmp_path):
     assert _load_module().main(args) == 0
     (rec,) = load_records(out)
     assert rec.status == "max_steps"
+
+
+def _prom(requests: float, gpu_s: float, prompt_tokens: float | None = None, generation_tokens: float | None = None) -> str:
+    text = (
+        f'vllm:request_inference_time_seconds_sum{{model_name="m"}} {gpu_s}\n'
+        f'vllm:request_inference_time_seconds_count{{model_name="m"}} {requests}\n'
+    )
+    if prompt_tokens is not None:
+        text += f'vllm:request_prompt_tokens_sum{{model_name="m"}} {prompt_tokens}\n'
+    if generation_tokens is not None:
+        text += f'vllm:request_generation_tokens_sum{{model_name="m"}} {generation_tokens}\n'
+    return text
+
+
+def _run_without_events_in_the_output_row(tmp_path: Path, *, archive_prompt_tokens: int | None) -> list[str]:
+    """Files of one run whose `output.jsonl` row kept only the first three events and no token usage.
+
+    Seen on 2026-12-15 on nine 4B runs (three Django tasks in each of codescout, semantic and oracle):
+    the server had answered requests, and the harness's conversation archive next to `output.jsonl`
+    held every event and the final token counts. `archive_prompt_tokens=None` leaves the archive out.
+    """
+    inst = "django__django-15569"
+    first_events = [
+        {"kind": "SystemPromptEvent", "id": "e0", "source": "agent", "timestamp": "2026-12-15T01:00:00"},
+        {"kind": "ConversationStateUpdateEvent", "id": "e1", "source": "environment", "key": "full_state", "value": {}},
+        {"kind": "MessageEvent", "id": "e2", "source": "user", "timestamp": "2026-12-15T01:00:01"},
+    ]
+    row = {
+        "instance_id": inst,
+        "error": None,
+        "test_result": {"git_patch": "diff --git a/a.py b/a.py\n"},
+        "metrics": {"accumulated_token_usage": {"prompt_tokens": 0, "completion_tokens": 0, "per_turn_token": 0}},
+        "history": first_events,
+    }
+    out_dir = tmp_path / "infer"
+    out_dir.mkdir()
+    (out_dir / "output.jsonl").write_text(json.dumps(row) + "\n")
+
+    def stats(prompt: int, completion: int, turn: int) -> dict:
+        usage = {"prompt_tokens": prompt, "completion_tokens": completion, "per_turn_token": turn}
+        return {"usage_to_metrics": {"default": {"accumulated_token_usage": usage}}}
+
+    if archive_prompt_tokens is not None:
+        events = [
+            first_events[0],
+            first_events[2],
+            {"kind": "ActionEvent", "id": "a1", "source": "agent", "timestamp": "2026-12-15T01:00:05",
+             "tool_name": "terminal", "action": {"kind": "TerminalAction"}},
+            {"kind": "ObservationEvent", "id": "o1", "source": "environment", "timestamp": "2026-12-15T01:00:09",
+             "action_id": "a1", "observation": {"kind": "TerminalObservation"}},
+            {"kind": "ConversationStateUpdateEvent", "id": "s1", "source": "environment", "key": "stats",
+             "value": stats(700, 30, 730)},
+            # A tool call that failed validation: the archive stores this event without an `action` key.
+            {"kind": "ActionEvent", "id": "a2", "source": "agent", "timestamp": "2026-12-15T01:00:12", "tool_name": "grep"},
+            {"kind": "AgentErrorEvent", "id": "x2", "source": "agent", "timestamp": "2026-12-15T01:00:12"},
+            {"kind": "ConversationStateUpdateEvent", "id": "s2", "source": "environment", "key": "stats",
+             "value": stats(1200, 50, 520)},
+            {"kind": "ConversationErrorEvent", "id": "c1", "source": "environment", "code": "MaxIterationsReached",
+             "detail": "Agent reached maximum iterations limit (100)."},
+        ]  # fmt: skip
+        members = {f"workspace/conversations/abc/events/event-{i:05d}-{e['id']}.json": json.dumps(e) for i, e in enumerate(events)}
+        members["workspace/conversations/abc/base_state.json"] = json.dumps({"stats": stats(archive_prompt_tokens, 50, 520)})
+        members["workspace/bash_events/bash_output_a9f1a917.txt"] = "not JSON"
+        (out_dir / "conversations").mkdir()
+        with tarfile.open(out_dir / "conversations" / f"{inst}.tar.gz", "w:gz") as tf:
+            for name, text in members.items():
+                info = tarfile.TarInfo(name)
+                info.size = len(text.encode())
+                tf.addfile(info, io.BytesIO(text.encode()))
+
+    (tmp_path / "before.prom").write_text(_prom(4, 10.0, prompt_tokens=5000, generation_tokens=100))
+    (tmp_path / "after.prom").write_text(_prom(6, 13.5, prompt_tokens=6200, generation_tokens=150))
+    return [
+        "record", "--output", str(out_dir / "output.jsonl"), "--solver", "4b", "--condition", "tool", "--wall-s", "30",
+        "--metrics-before", str(tmp_path / "before.prom"), "--metrics-after", str(tmp_path / "after.prom"),
+        "--out", str(tmp_path / "records.jsonl"),
+    ]  # fmt: skip
+
+
+def test_record_reads_usage_and_events_from_the_conversation_archive_when_the_output_row_has_none(tmp_path, capsys):
+    args = _run_without_events_in_the_output_row(tmp_path, archive_prompt_tokens=1200)
+    assert _load_module().main(args) == 0
+    (rec,) = load_records(tmp_path / "records.jsonl")
+    assert (rec.in_tokens, rec.out_tokens, rec.longest_request_tokens) == (1200, 50, 730)
+    assert rec.steps == 2  # the failed tool call is a step, as it is in a normal output row
+    assert rec.tool_time_s == pytest.approx(4.0)
+    assert rec.status == "max_steps"  # the step-limit event is only in the archive
+    assert rec.gpu_s == pytest.approx(3.5)
+    assert rec.peak_mem_gb == pytest.approx(estimate_peak_mem_gb("4b", 730))
+    assert "django__django-15569" in capsys.readouterr().out
+
+
+def test_record_stops_when_the_server_answered_requests_and_no_usage_can_be_found(tmp_path):
+    args = _run_without_events_in_the_output_row(tmp_path, archive_prompt_tokens=None)
+    with pytest.raises(ValueError, match="django__django-15569.*no token usage"):
+        _load_module().main(args)
+
+
+def test_record_stops_when_the_archive_and_the_server_counters_disagree_on_tokens(tmp_path):
+    args = _run_without_events_in_the_output_row(tmp_path, archive_prompt_tokens=900)
+    with pytest.raises(ValueError, match="django__django-15569.*900.*1200"):
+        _load_module().main(args)

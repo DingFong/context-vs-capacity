@@ -82,6 +82,9 @@ class VllmMetricsSnapshot:
     queue_time_sum: float = 0.0
     gpu_cache_usage_perc: float = 0.0
     kv_cache_usage_perc: float = 0.0
+    # Tokens the server counted over its requests; None when `/metrics` has no such line.
+    prompt_tokens_sum: float | None = None
+    generation_tokens_sum: float | None = None
 
 
 def parse_vllm_metrics(text: str) -> VllmMetricsSnapshot:
@@ -111,13 +114,17 @@ def parse_vllm_metrics(text: str) -> VllmMetricsSnapshot:
         queue_time_sum=totals.get("vllm:request_queue_time_seconds_sum", 0.0),
         gpu_cache_usage_perc=gpu_perc,
         kv_cache_usage_perc=kv_perc,
+        prompt_tokens_sum=totals.get("vllm:request_prompt_tokens_sum"),
+        generation_tokens_sum=totals.get("vllm:request_generation_tokens_sum"),
     )
 
 
-def vllm_metrics_delta(before: VllmMetricsSnapshot, after: VllmMetricsSnapshot) -> dict[str, float | int]:
+def vllm_metrics_delta(before: VllmMetricsSnapshot, after: VllmMetricsSnapshot) -> dict[str, float | int | None]:
     """Compute per-task vLLM timings between two `/metrics` snapshots at concurrency 1.
 
-    Raises `ValueError` if any cumulative counter decreased (indicating a vLLM restart).
+    `prompt_tokens` and `generation_tokens` are the server's own token counts for the same requests,
+    or None when a snapshot has no such counter. Raises `ValueError` if any cumulative counter
+    decreased (indicating a vLLM restart).
     """
     counters = (
         ("gpu_s", before.inference_time_sum, after.inference_time_sum),
@@ -126,7 +133,7 @@ def vllm_metrics_delta(before: VllmMetricsSnapshot, after: VllmMetricsSnapshot) 
         ("decode_s", before.decode_time_sum, after.decode_time_sum),
         ("queue_s", before.queue_time_sum, after.queue_time_sum),
     )
-    out: dict[str, float | int] = {}
+    out: dict[str, float | int | None] = {}
     for key, lo, hi in counters:
         if hi + 1e-9 < lo:
             raise ValueError(f"vLLM counter reset detected on {key}: after ({hi}) < before ({lo})")
@@ -135,6 +142,16 @@ def vllm_metrics_delta(before: VllmMetricsSnapshot, after: VllmMetricsSnapshot) 
             out["requests"] = round(delta)
         else:
             out[key] = delta
+    for key, lo, hi in (
+        ("prompt_tokens", before.prompt_tokens_sum, after.prompt_tokens_sum),
+        ("generation_tokens", before.generation_tokens_sum, after.generation_tokens_sum),
+    ):
+        if lo is None or hi is None:
+            out[key] = None
+        elif hi + 1e-9 < lo:
+            raise ValueError(f"vLLM counter reset detected on {key}: after ({hi}) < before ({lo})")
+        else:
+            out[key] = round(hi - lo)
     out["gpu_cache_usage_perc"] = after.gpu_cache_usage_perc
     out["kv_cache_usage_perc"] = after.kv_cache_usage_perc
     return out

@@ -215,3 +215,21 @@ def test_record_jsonl_roundtrip(tmp_path: Path) -> None:
     assert loaded[0] == rec
     raw = json.loads(path.read_text().strip())
     assert raw["serving_config"]["max_output_tokens"] == 4096
+
+
+def test_vllm_metrics_delta_reports_token_counts_only_when_the_server_exposes_them() -> None:
+    base = (
+        'vllm:request_inference_time_seconds_sum{model_name="m"} 10.0\n'
+        'vllm:request_inference_time_seconds_count{model_name="m"} 2.0\n'
+    )
+    tokens = (
+        'vllm:request_prompt_tokens_sum{{model_name="m"}} {p}\n'
+        'vllm:request_generation_tokens_sum{{model_name="m"}} {g}\n'
+    )
+    before = parse_vllm_metrics(base + tokens.format(p=5000.0, g=100.0))
+    after = parse_vllm_metrics(base + tokens.format(p=6200.0, g=150.0))
+    delta = vllm_metrics_delta(before, after)
+    assert (delta["prompt_tokens"], delta["generation_tokens"]) == (1200, 50)
+
+    without = vllm_metrics_delta(parse_vllm_metrics(base), parse_vllm_metrics(base))
+    assert without["prompt_tokens"] is None and without["generation_tokens"] is None
