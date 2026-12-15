@@ -82,8 +82,8 @@ def frontier_rows(groups: Mapping[str, Sequence[RunRecord]], n_tasks: int) -> tu
         "at least as cheap and at least as successful, and better on one of the two; the rows built from the "
         "gold answer are left out of that comparison.",
     ]
-    if len({s["n_tasks"] for s in stats.values()}) > 1:
-        lines += ["", "Rows with different run counts are not on the same tasks, so their comparison is not paired."]
+    if len({frozenset(r.instance_id for r in recs) for recs in groups.values()}) > 1:
+        lines += ["", "The rows are not all on the same tasks, so their comparison is not paired."]
     return lines, {name: {**s, "frontier": name in on["mean_gpu_s_per_task"], "usable": name in usable} for name, s in stats.items()}
 
 

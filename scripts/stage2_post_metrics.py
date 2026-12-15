@@ -1,12 +1,13 @@
 """Decision 0012's must-have metrics 5 to 7 for a finished Stage 2 run tree.
 
   5  patch location: file-level and function-level F1 of the model's patch against the gold locations
-  6  partial test pass: share of FAIL_TO_PASS tests that pass; runs that break a PASS_TO_PASS test
+  6  partial test pass: share of FAIL_TO_PASS tests that pass; PASS_TO_PASS tests broken
   7  failure type of every unresolved run
 
 Reads the accepted attempts under --runs (the same ones `scripts/summarize_stage2.py` counts):
 `predictions.jsonl` for the patch and the scorer's `report.json` for the tests. Functions are located
-in the source at each task's base commit, read from the bare clones under --repos-dir.
+in the source at each task's base commit, read from the bare clones under --repos-dir. A record whose
+`resolved` differs from its `report.json`, and a patch that does not fit the source, stop the script.
 
     .venv/bin/python scripts/stage2_post_metrics.py --runs runs/stage2 --solver 4b \\
         --repos-dir runs/repos --out reports/stage2/post-metrics.4b.jsonl
@@ -61,14 +62,21 @@ def run_row(
     if len(reports) > 1 or (patch.strip() and not reports):
         raise ValueError(f"{folder}: {len(reports)} report.json files for a {'non-empty' if patch.strip() else 'empty'} patch")
     report = json.loads(reports[0].read_text())[rec.instance_id] if reports else None
+    if report is None and rec.resolved:
+        raise ValueError(f"{folder}: the record says resolved=True and the folder has no report.json")
+    if report is not None and report["resolved"] is not rec.resolved:
+        raise ValueError(f"{folder}: the record says resolved={rec.resolved}, the scorer's report says {report['resolved']}")
 
     file_f1 = function_f1 = None
     breaks_syntax = False
     if gold_locations:
         if patch.strip():
             read = source_at(task["repo_url"], task["base_commit"], repos_dir)
-            scores = patch_location_f1(patch, gold_locations, read_source=read)
-            _, unparsed, broken = edited_entities(patch, read)
+            try:
+                scores = patch_location_f1(patch, gold_locations, read_source=read)
+                _, unparsed, broken = edited_entities(patch, read)
+            except ValueError as exc:
+                raise ValueError(f"{folder}: {exc} (base commit {task['base_commit']})") from exc
             if unparsed:
                 raise ValueError(f"{folder}: the source of {sorted(unparsed)} does not parse at {task['base_commit']}")
             breaks_syntax = bool(broken)
@@ -108,7 +116,8 @@ def render(rows: Sequence[Mapping[str, Any]], n_tasks: int, skipped: Sequence[tu
     def mean(values: list[float]) -> str:
         return f"{sum(values) / len(values):.3f} ({len(values)})" if values else "—"
 
-    head = ["Condition", "Runs", "File F1", "Function F1", "FAIL_TO_PASS passed", "Runs breaking PASS_TO_PASS"]
+    head = ["Condition", "Runs", "File F1", "Function F1", "FAIL_TO_PASS passed"]
+    head += ["Runs breaking PASS_TO_PASS", "PASS_TO_PASS tests broken"]
     head += [label for _, label in FAILURE_COLUMNS]
     lines = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
     for condition in sorted(by_condition):
@@ -123,14 +132,17 @@ def render(rows: Sequence[Mapping[str, Any]], n_tasks: int, skipped: Sequence[tu
             mean([r["function_f1"] for r in group if r["function_f1"] is not None]),
             f"{sum(r['f2p_pass_rate'] for r in group) / len(group):.3f}",
             str(sum(r["p2p_broken"] > 0 for r in group)),
+            str(sum(r["p2p_broken"] for r in group)),
         ]
         cells += [str(kinds[key]) for key, _ in FAILURE_COLUMNS]
         lines.append("| " + " | ".join(cells) + " |")
     notes = [
         "File F1 and Function F1 are means over runs, with the number of runs in brackets; a run with no patch scores 0. "
         "FAIL_TO_PASS passed is the mean share of a task's FAIL_TO_PASS tests that pass, over all runs; no patch or a "
-        "patch that does not apply scores 0. Functions are located in the source at the base commit and compared by "
-        "file and function name, as the LocAgent gold file names them. The seven columns from Resolved on add up to Runs."
+        "patch that does not apply scores 0. PASS_TO_PASS tests broken is the total over the condition's runs. "
+        "Functions are located in the source at the base commit and compared as `file:Class.method`, as the LocAgent "
+        "gold file names them. Patch does not apply counts the unresolved runs whose scorer report has "
+        "`patch_successfully_applied: false`. The seven columns from Resolved on add up to Runs."
     ]
     no_gold = sorted({r["instance_id"] for r in rows if r["file_f1"] is None})
     if no_gold:

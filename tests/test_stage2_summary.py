@@ -52,7 +52,7 @@ def test_apply_retrieval_cost_replaces_the_stage1_value_and_needs_every_task():
     out = apply_retrieval_cost(recs, {"codescout": {"t1": 8.0}})
     assert [(r.condition, r.retrieval_gpu_s) for r in out] == [("codescout", 8.0), ("tool", 0.0)]
     assert recs[0].retrieval_gpu_s == 14.75  # input is not changed
-    with pytest.raises(KeyError, match="t1"):
+    with pytest.raises(KeyError, match="re-timed cost.*codescout.*t1"):
         apply_retrieval_cost(recs, {"codescout": {"other": 8.0}})
 
 

@@ -258,3 +258,62 @@ def test_failure_type_says_so_when_the_task_has_no_gold_location() -> None:
     assert classify_failure_type(**common, file_f1=None) == "location_unknown"
     assert classify_failure_type(**common, file_f1=None, status="max_steps") == "step_or_context_limit"
     assert classify_failure_type(resolved=True, patch="", patch_applied=False, file_f1=None) is None
+
+
+TWO = """class A:
+    def save(self):
+        return 1
+
+
+class B:
+    def save(self):
+        return 2
+
+
+def save():
+    return 3
+"""
+
+
+def test_the_function_level_compares_class_and_method_and_not_the_method_name_alone() -> None:
+    # Seen on 2026-12-14: the 4B edits OrderBy.get_group_by_cols for django__django-13012, whose gold
+    # function is ExpressionWrapper.get_group_by_cols in the same file; the runs are unresolved.
+    def read(path: str) -> str:
+        return TWO
+
+    patch = _diff(TWO, TWO.replace("return 1", "return 10"))
+    assert edited_entities(patch, read)[0] == {f"{MOD}:A.save"}
+    for cls, expected in (("A", 1.0), ("B", 0.0), ("", 0.0)):
+        gold = [{"file": MOD, "class_name": cls, "function_name": "save"}]
+        assert patch_location_f1(patch, gold, read_source=read) == {"file_f1": 1.0, "function_f1": expected}, cls
+    top = _diff(TWO, TWO.replace("return 3", "return 30"))
+    gold = [{"file": MOD, "class_name": "B", "function_name": "save"}]
+    assert patch_location_f1(top, gold, read_source=read)["function_f1"] == 0.0
+    # The diff text alone carries no class, so that path still compares the last name.
+    assert patch_location_f1(SAMPLE_PATCH, [{"file": "sympy/core/add.py", "class_name": "Other", "function_name": "_eval_is_zero"}])[
+        "function_f1"
+    ] == pytest.approx(2 / 3)
+
+
+def test_a_patch_that_only_removes_lines_is_placed_by_the_lines_it_removes() -> None:
+    patch = _diff(SRC, SRC.replace("        d = 4\n", ""))
+    assert edited_entities(patch, _src) == ({f"{MOD}:Collector.delete"}, set(), set())
+    # The first line of a function that follows another one directly: one line off names the wrong function.
+    src = "def a():\n    return 1\ndef b():\n    return 2\n"
+    patch = _diff(src, src.replace("def b():\n", ""))
+    assert edited_entities(patch, lambda path: src)[0] == {f"{MOD}:b"}
+
+
+def test_an_edit_to_a_decorator_line_belongs_to_the_decorated_function() -> None:
+    src = "import functools\n\n\nclass C:\n    limit = 3\n\n    @property\n    def x(self):\n        return 1\n"
+    patch = _diff(src, src.replace("@property", "@functools.cached_property"))
+    assert edited_entities(patch, lambda path: src) == ({f"{MOD}:C.x"}, set(), set())
+
+
+def test_a_hunk_with_no_context_that_only_adds_lines_is_placed_after_the_line_it_names() -> None:
+    # `git diff -U0` writes a pure insertion as `@@ -N,0 +M,k @@`, where N is the line before the new ones.
+    new = SRC.replace("    def delete(self):\n", "    def delete(self):\n        z = 0\n")
+    body = difflib.unified_diff(SRC.splitlines(keepends=True), new.splitlines(keepends=True), f"a/{MOD}", f"b/{MOD}", n=0)
+    patch = f"diff --git a/{MOD} b/{MOD}\n" + "".join(body)
+    assert ",0 +" in patch
+    assert edited_entities(patch, _src) == ({f"{MOD}:Collector.delete"}, set(), set())

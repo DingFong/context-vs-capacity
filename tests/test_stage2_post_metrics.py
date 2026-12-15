@@ -76,7 +76,7 @@ def inputs(tmp_path):
     ))
     runs = tmp_path / "runs"
 
-    def add(task, patch, *, resolved=False, status="ok", applied=True, f2p=(0, 2), p2p_broken=0, condition="oracle"):
+    def add(task, patch, *, resolved=False, status="ok", applied=True, f2p=(0, 2), p2p_broken=0, condition="oracle", scored=None):
         d = runs / condition / f"{task}.4b.x"
         d.mkdir(parents=True)
         (d / "exit-code").write_text("0\n")
@@ -91,7 +91,7 @@ def inputs(tmp_path):
             report = d / "logs" / "run_evaluation" / "stage2-x" / "4b" / task / "report.json"
             report.parent.mkdir(parents=True)
             report.write_text(json.dumps({task: {
-                "patch_is_None": False, "patch_exists": True, "patch_successfully_applied": applied, "resolved": resolved,
+                "patch_is_None": False, "patch_exists": True, "patch_successfully_applied": applied, "resolved": resolved if scored is None else scored,
                 "tests_status": {
                     "FAIL_TO_PASS": {"success": ["p"] * f2p[0], "failure": ["f"] * (f2p[1] - f2p[0])},
                     "PASS_TO_PASS": {"success": ["s"] * 3, "failure": ["b"] * p2p_broken},
@@ -114,7 +114,7 @@ def _table(text):
 def test_one_condition_end_to_end(inputs, tmp_path, capsys):
     add, args = inputs
     add("t1", GOOD, resolved=True, f2p=(2, 2))
-    add("t2", WRONG_FUNCTION, f2p=(1, 2), p2p_broken=1)
+    add("t2", WRONG_FUNCTION, f2p=(1, 2), p2p_broken=3)
     add("t3", "")
     add("t4", GOOD, f2p=(0, 2))
     add("t5", GOOD + NEW_FILE, status="max_steps", f2p=(0, 2))
@@ -129,7 +129,7 @@ def test_one_condition_end_to_end(inputs, tmp_path, capsys):
     assert row["Function F1"] == "0.500 (4)"
     # FAIL_TO_PASS share: 1, 0.5, 0, 0, 0 over all five runs.
     assert row["FAIL_TO_PASS passed"] == "0.300"
-    assert row["Runs breaking PASS_TO_PASS"] == "1"
+    assert row["Runs breaking PASS_TO_PASS"] == "1" and row["PASS_TO_PASS tests broken"] == "3"
     assert [row[k] for k in ("Resolved", "No patch", "Patch does not apply", "Step or context limit", "Wrong file", "Right file, wrong fix", "No gold location")] == ["1", "1", "0", "1", "0", "1", "1"]
     assert "t4" in text  # the task left out of the location columns is named
     rows = {r["instance_id"]: r for r in map(json.loads, out.read_text().splitlines())}
@@ -146,8 +146,10 @@ def test_a_patch_that_does_not_apply_is_its_own_failure_type(inputs, capsys):
     add, args = inputs
     add("t1", GOOD, applied=False)
     assert _load_module().main(args) == 0
-    row = _table(capsys.readouterr().out)["oracle"]
+    text = capsys.readouterr().out
+    row = _table(text)["oracle"]
     assert row["Patch does not apply"] == "1" and row["FAIL_TO_PASS passed"] == "0.000"
+    assert "patch_successfully_applied" in text  # the column is the scorer's field, and the note says so
 
 
 def test_a_run_for_a_task_outside_the_subset_is_refused(inputs):
@@ -165,4 +167,27 @@ def test_a_patch_with_no_evaluation_report_is_refused(inputs):
     report = next((Path(args[1]) / "oracle").glob("t1.4b.x/logs/run_evaluation/*/*/t1/report.json"))
     report.unlink()
     with pytest.raises(ValueError, match="report.json"):
+        _load_module().main(args)
+
+
+def test_a_record_that_disagrees_with_the_scorer_report_is_refused(inputs):
+    add, args = inputs
+    add("t1", GOOD, resolved=True, scored=False, f2p=(1, 2))
+    with pytest.raises(ValueError, match="t1.4b.x.*resolved"):
+        _load_module().main(args)
+
+
+def test_a_run_recorded_as_resolved_with_no_patch_is_refused(inputs):
+    add, args = inputs
+    add("t1", "", resolved=True)
+    with pytest.raises(ValueError, match="t1.4b.x.*resolved"):
+        _load_module().main(args)
+
+
+def test_a_patch_that_does_not_fit_the_source_names_its_attempt(inputs):
+    add, args = inputs
+    other = SRC.replace("d = 4", "d = 44")
+    body = difflib.unified_diff(other.splitlines(keepends=True), other.replace("e = 5", "e = 50").splitlines(keepends=True), f"a/{MOD}", f"b/{MOD}")
+    add("t1", f"diff --git a/{MOD} b/{MOD}\n" + "".join(body))
+    with pytest.raises(ValueError, match="t1.4b.x.*does not match"):
         _load_module().main(args)

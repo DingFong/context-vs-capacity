@@ -10,7 +10,12 @@ from pathlib import Path
 import pytest
 
 from cvc.cost import RunRecord, record_to_json
-from cvc.stage2_questions import gap_closed, pareto_frontier, quality_vs_success
+from cvc.stage2_questions import (
+    _percentile,
+    gap_closed,
+    pareto_frontier,
+    quality_vs_success,
+)
 
 SCRIPT_PATH = Path(__file__).resolve().parents[1] / "scripts" / "stage2_questions.py"
 
@@ -155,3 +160,18 @@ def test_script_refuses_a_retimed_condition_without_its_stage1_file(tmp_path):
     args, _ = _write(tmp_path, recs, tasks)
     with pytest.raises(ValueError, match="codescout"):
         _load_module().main([*args, "--published-30b-tool", "0.452"])
+
+
+def test_frontier_note_says_when_rows_are_on_different_tasks_even_with_equal_counts():
+    mod = _load_module()
+    tool = [_rec("t1", "tool", True), _rec("t2", "tool", False)]
+    same = {"4B tool": tool, "4B codescout": [_rec("t1", "codescout", True), _rec("t2", "codescout", False)]}
+    other = {"4B tool": tool, "4B codescout": [_rec("t1", "codescout", True), _rec("t3", "codescout", False)]}
+    assert not any("same tasks" in line for line in mod.frontier_rows(same, 3)[0])
+    assert any("not all on the same tasks" in line for line in mod.frontier_rows(other, 3)[0])
+
+
+def test_percentile_is_the_nearest_rank():
+    ordered = [float(i) for i in range(1, 101)]
+    assert [_percentile(ordered, q) for q in (0.0, 0.025, 0.5, 0.975, 1.0)] == [1.0, 3.0, 50.0, 98.0, 100.0]
+    assert _percentile([4.0, 7.0], 0.5) == 4.0 and _percentile([4.0], 0.975) == 4.0

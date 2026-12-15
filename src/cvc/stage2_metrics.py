@@ -236,16 +236,18 @@ def patch_location_f1(
 ) -> dict[str, float]:
     """Compute file-level and function-level F1 between `patch` and gold locations.
 
-    Pass `read_source` (see `edited_entities`) for the function level: without it the functions
-    come from the diff text alone, which misses a method whose `def` line is outside the hunk.
+    Pass `read_source` (see `edited_entities`) for the function level: the functions are then
+    located in the source and compared with the gold ones as `file:Class.method`, so an edit to a
+    method of the same name in another class of the file does not count. Without it the functions
+    come from the diff text alone, which misses a method whose `def` line is outside the hunk and
+    carries no class, so that path compares the last name only.
     """
     if not patch or not patch.strip():
         return {"file_f1": 0.0, "function_f1": 0.0}
 
     pred_files, pred_funcs = extract_patch_locations(patch)
     if read_source is not None:
-        named = edited_entities(patch, read_source)[0]
-        pred_funcs = {f"{f}:{sym.rsplit('.', 1)[-1]}" for f, sym in (e.rsplit(":", 1) for e in named)}
+        pred_funcs = edited_entities(patch, read_source)[0]
     gold_files: set[str] = set()
     gold_funcs: set[str] = set()
     for loc in gold_locations:
@@ -254,7 +256,10 @@ def patch_location_f1(
             continue
         gold_files.add(f)
         fn = str(loc.get("function_name") or "").strip()
-        if fn:
+        cls = str(loc.get("class_name") or "").strip()
+        if fn and read_source is not None:
+            gold_funcs.add(f"{f}:{cls}.{fn}" if cls else f"{f}:{fn}")
+        elif fn:
             gold_funcs.add(f"{f}:{fn.rsplit('.', 1)[-1]}")
 
     return {

@@ -66,6 +66,8 @@ def apply_retrieval_cost(
     out = []
     for r in records:
         if r.condition in cost:
+            if r.instance_id not in cost[r.condition]:
+                raise KeyError(f"the re-timed cost file for {r.condition} has no row for {r.instance_id}")
             r = replace(r, retrieval_gpu_s=float(cost[r.condition][r.instance_id]))
         out.append(r)
     return out
