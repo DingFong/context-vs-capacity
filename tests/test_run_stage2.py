@@ -324,3 +324,32 @@ def test_record_detects_context_limit_from_conversation_error_event(tmp_path):
     ) == 0
     (rec,) = load_records(out)
     assert rec.status == "context_limit"
+
+
+def test_record_labels_the_pinned_forks_step_limit_event_as_max_steps(tmp_path):
+    # Seen on 2026-12-14 (4B semantic, django__django-15930, 100 action events): the pinned OpenHands
+    # fork ends a run at the step limit with this event, which was recorded as `crash`.
+    log = tmp_path / "output.jsonl"
+    log.write_text(
+        json.dumps(
+            {
+                "instance_id": "django__django-15930",
+                "error": None,
+                "history": [
+                    {"action": "read"},
+                    {
+                        "kind": "ConversationErrorEvent",
+                        "source": "environment",
+                        "code": "MaxIterationsReached",
+                        "detail": "Agent reached maximum iterations limit (100).",
+                    },
+                ],
+            }
+        )
+        + "\n"
+    )
+    out = tmp_path / "records.jsonl"
+    args = ["record", "--output", str(log), "--solver", "4b", "--condition", "tool", "--wall-s", "15", "--out", str(out)]
+    assert _load_module().main(args) == 0
+    (rec,) = load_records(out)
+    assert rec.status == "max_steps"

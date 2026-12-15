@@ -7,6 +7,7 @@ exit code is 0; failed attempts (infrastructure errors, time limit) stay on disk
 
 from __future__ import annotations
 
+import json
 import math
 import random
 from collections import defaultdict
@@ -17,10 +18,9 @@ from pathlib import Path
 from cvc.cost import RunRecord, aggregate, load_records
 
 
-def load_accepted(root: Path, solver: str) -> list[RunRecord]:
-    """One record per (condition, instance) for `solver`, from attempts with exit code 0."""
+def _accepted_attempts(root: Path, solver: str) -> list[tuple[Path, RunRecord]]:
     seen: dict[tuple[str, str], Path] = {}
-    out: list[RunRecord] = []
+    out: list[tuple[Path, RunRecord]] = []
     for code in sorted(Path(root).glob(f"*/*.{solver}.*/exit-code")):
         if code.read_text().strip() != "0":
             continue
@@ -29,8 +29,31 @@ def load_accepted(root: Path, solver: str) -> list[RunRecord]:
         if key in seen:
             raise ValueError(f"two accepted attempts for {key}: {seen[key]} and {code.parent}")
         seen[key] = code.parent
-        out.append(rec)
+        out.append((code.parent, rec))
     return out
+
+
+def load_accepted(root: Path, solver: str) -> list[RunRecord]:
+    """One record per (condition, instance) for `solver`, from attempts with exit code 0."""
+    return [rec for _, rec in _accepted_attempts(root, solver)]
+
+
+def check_scores(root: Path, solver: str) -> list[tuple[str, str]]:
+    """Compare each accepted record's `resolved` with the scorer's report.json in its attempt folder.
+
+    Raises when a report disagrees with the record. Returns the (condition, instance) pairs recorded
+    as resolved with no report in the folder (an unresolved run with no patch has no report).
+    """
+    unreported = []
+    for folder, rec in _accepted_attempts(root, solver):
+        reports = sorted(folder.glob(f"logs/run_evaluation/*/*/{rec.instance_id}/report.json"))
+        for report in reports:
+            scored = json.loads(report.read_text())[rec.instance_id]["resolved"]
+            if scored is not rec.resolved:
+                raise ValueError(f"{folder / 'record.jsonl'} says resolved={rec.resolved} but {report} says {scored}")
+        if rec.resolved and not reports:
+            unreported.append((rec.condition, rec.instance_id))
+    return unreported
 
 
 def apply_retrieval_cost(

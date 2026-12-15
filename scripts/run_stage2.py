@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import argparse
 import json
+from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import Any
 
 from cvc.cost import (
     RunRecord,
@@ -78,8 +79,7 @@ def _extract_openhands_usage(row: Mapping[str, Any], *, infra_error: bool = Fals
         for u in usages:
             if isinstance(u, Mapping):
                 tot = int(u.get("prompt_tokens", 0)) + int(u.get("completion_tokens", 0))
-                if tot > longest:
-                    longest = tot
+                longest = max(longest, tot)
         if not in_tok and not out_tok:
             in_tok = sum(int(u.get("prompt_tokens", 0)) for u in usages if isinstance(u, Mapping))
             out_tok = sum(int(u.get("completion_tokens", 0)) for u in usages if isinstance(u, Mapping))
@@ -141,7 +141,7 @@ def _read_scores(path: Path) -> dict[str, bool]:
     """Read official SWE-bench aggregate or per-instance evaluation outcomes."""
     report = json.loads(path.read_text())
     if not isinstance(report, dict):
-        raise ValueError(f"expected an evaluation report object in {path}")
+        raise ValueError(f"expected an evaluation report object in {path}")  # noqa: TRY004 (malformed file content; tests pin ValueError)
     scores: dict[str, bool] = {}
     if "resolved_ids" in report or "unresolved_ids" in report:
         seen: set[str] = set()
@@ -151,7 +151,7 @@ def _read_scores(path: Path) -> dict[str, bool]:
         ):
             ids = report.get(key, [] if key not in ("resolved_ids", "unresolved_ids") else None)
             if not isinstance(ids, list):
-                raise ValueError(f"expected a list of task IDs in {key}")
+                raise ValueError(f"expected a list of task IDs in {key}")  # noqa: TRY004 (malformed file content; tests pin ValueError)
             for inst_id in ids:
                 if not isinstance(inst_id, str) or inst_id in seen:
                     raise ValueError(f"invalid or repeated task ID {inst_id!r} in {key}")
@@ -239,7 +239,8 @@ def _cmd_record(args: argparse.Namespace) -> int:
                     raise ValueError(f"captured instruction differs from {args.condition} prompt for {inst_id}")
             err_parts = iter_error_texts(row)
             err_lower = "\n".join(err_parts).lower()
-            if "max_iterations" in err_lower or "max_steps" in err_lower:
+            # The pinned fork reports the step limit as code `MaxIterationsReached`.
+            if any(k in err_lower for k in ("max_iterations", "max_steps", "maxiterationsreached")):
                 status = "max_steps"
             elif any(k in err_lower for k in ("context_length", "context window", "context_window", "contextwindowexceeded", "maximum context")):
                 status = "context_limit"

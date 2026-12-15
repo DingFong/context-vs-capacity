@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Context vs. Capacity：最後一次總檢查（2026-12-14 22:20 EST）</title>
+<style>
+  :root {
+    --bg: #fbfaf7; --panel: #ffffff; --ink: #1d1f23; --muted: #5d636e; --line: #dcd9d1;
+    --done-bg: #e3f1e6; --done-ink: #1f5c33; --run-bg: #e2ecfa; --run-ink: #1c4a8a;
+    --wait-bg: #fbf0d3; --wait-ink: #6f5206; --none-bg: #f7dfdc; --none-ink: #8a2419;
+    --accent: #1c4a8a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16181c; --panel: #1e2126; --ink: #e8e6e1; --muted: #a2a8b3; --line: #343841;
+      --done-bg: #1c3a26; --done-ink: #a5dcb5; --run-bg: #1b2f4d; --run-ink: #a9c8f5;
+      --wait-bg: #40340f; --wait-ink: #efd58a; --none-bg: #4a211c; --none-ink: #f3b2a9;
+      --accent: #a9c8f5;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.65 -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 1.6rem; line-height: 1.3; margin: 0 0 6px; text-wrap: balance; }
+  h2 { font-size: 1.2rem; margin: 40px 0 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+  p { margin: 8px 0; max-width: 78ch; }
+  li { margin: 4px 0; max-width: 78ch; }
+  .sub { color: var(--muted); font-size: 0.92rem; }
+  .lead { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--accent);
+    border-radius: 6px; padding: 14px 18px; margin: 18px 0; }
+  .lead p, .lead li { max-width: none; }
+  .scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); margin: 10px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+  th, td { padding: 8px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+  th { font-weight: 600; color: var(--muted); font-size: 0.82rem; white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .chip { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; white-space: nowrap; }
+  .done { background: var(--done-bg); color: var(--done-ink); }
+  .run { background: var(--run-bg); color: var(--run-ink); }
+  .wait { background: var(--wait-bg); color: var(--wait-ink); }
+  .none { background: var(--none-bg); color: var(--none-ink); }
+  code { font: 0.86em ui-monospace, SFMono-Regular, Menlo, monospace;
+    background: color-mix(in srgb, var(--line) 45%, transparent); padding: 1px 4px; border-radius: 3px; }
+  pre { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; overflow-x: auto;
+    font: 0.84rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  details { margin: 8px 0; }
+  summary { cursor: pointer; color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+<h1>最後一次總檢查：論文目標、實驗、目前結果</h1>
+<p class="sub">Context vs. Capacity · 數據讀取時間 2026-12-14 21:55–22:15 EST · 修正狀態更新於 22:35 EST · 全部（含投影片）12/15 交 · 目標：12/15 中午前有可比較的數據</p>
+
+<div class="lead">
+<p><strong>結論一：正在跑的實驗沒有發現需要重跑的問題。</strong>你的 VM（<code>cvc-dev-cpu-2</code>）4B 三個條件已完成 100/150 題次、0 失敗、0 斷線，三個條件用的伺服器設定完全一樣，預計 00:35–00:50 跑完。實驗設計和論文的目標、和已記錄的決定都一致。</p>
+<p><strong>結論二：問題出在「算表的程式」，共 7 項，全部已對照真實資料確認。</strong>它們都不影響已經存下來的原始輸出，所以不用重跑任何題目，修好程式重算即可。其中最嚴重的一項會讓「記憶體成本」的比較結果正負號顛倒。<strong>今晚已修好第 1、5、6 項</strong>（每項先寫會失敗的測試再改，全部 171 個測試通過），另外加了一道「紀錄和測試報告必須一致」的檢查；第 2、3、4、7 項排在明早。詳見第 4 節。</p>
+<p><strong>結論三：目前的數字合理，但差距在統計上分不出來。</strong>32 題中解出 4 題（CodeScout）、5 題（semantic）、7 題（oracle），都落在已發表的 4B 範圍（13.4%–19.6%）附近。跑滿 50 題也多半分不出解題率的高下；能站得住的是「成本」的比較，這也是決定 0012 原本就設定的報告方式。</p>
+<p><strong>需要你做的只有一件事：</strong>把第 5 節那條修正過的打包指令轉給 Victor。原本草擬的寫法會漏掉每題的測試報告檔。</p>
+</div>
+
+<h2>1. 論文要回答什麼，現在各有什麼證據</h2>
+<p>規格書（<code>docs/specs/2026-10-17-context-vs-capacity-design.md</code>）的問題是：在同一種硬體上，把推論資源花在「更強的解題模型」還是「更好的上下文」比較划算。決定 0012 把 Stage 2 定為「4B 的成本研究，加上一個 30B 的參考點」。</p>
+<div class="scroll">
+<table>
+<tr><th>論文需要的東西</th><th>靠哪個實驗</th><th>現況</th><th>說明</th></tr>
+<tr><td>4B 配三種上下文的解題率與成本</td><td>4B <code>codescout</code>、<code>semantic</code>、<code>oracle</code>（你的 VM）</td><td><span class="chip run">跑到 100/150</span></td><td>約 00:35–00:50 跑完。<code>oracle</code> 是把標準答案的位置直接給模型，當作上限，不是做得到的方法。</td></tr>
+<tr><td>比較的基準線</td><td>4B <code>tool</code>（Victor 的 VM）</td><td><span class="chip wait">Victor 說已跑完，未驗證</span></td><td><code>tool</code> 是不給任何上下文、讓模型自己找。事先定好的主要比較全部是「某條件對 <code>tool</code>」，所以這一列是整張表的關鍵，明早拿到檔案要先驗。</td></tr>
+<tr><td>和已發表數字對照（合理性檢查）</td><td>4B <code>tool</code>、<code>oracle-loc</code>（Victor）</td><td><span class="chip run">oracle-loc 進行中</span></td><td>對照 13.4% 與 19.6%。22:00 看到他的 VM 正在跑 <code>oracle-loc</code>。</td></tr>
+<tr><td>BM25 那一列</td><td>4B <code>bm25</code>（Victor，決定 0026）</td><td><span class="chip wait">排在 oracle-loc 之後</span></td><td>你的 VM 已有前 9 題可以補位。</td></tr>
+<tr><td>「更強的模型」那一點</td><td>30B <code>tool</code>（你的 VM）</td><td><span class="chip none">伺服器還在排隊</span></td><td>排程器目前不給預估開始時間。這是對論文主問題影響最大的風險，見第 6 節。</td></tr>
+<tr><td>成本與成功率的取捨圖、補回差距的比例</td><td>由上面各列算出</td><td><span class="chip none">還沒有程式</span></td><td>各是一支小程式，明早寫。</td></tr>
+</table>
+</div>
+<p>規格書列的三個「不能發生」：環境跑不通（已通）、計時數字混用不同顯示卡或軟體版本（目前兩邊都是 Insomnia 的 L40S 和同一組版本；Modal 的結果不要混進表）、標準答案外洩到 <code>oracle</code> 以外的條件（所有上下文條件共用同一個提示模板 <code>src/cvc/prompt.py</code>，沒有外洩路徑）。</p>
+
+<h2>2. 目前的數字（每個條件 32 題，尚未跑完）</h2>
+<p>我把 VM 上已完成的 123 筆紀錄複製回來，用明天要用的同一支程式（<code>scripts/summarize_stage2.py</code>）試算了一次，程式可以從頭跑到尾。「GPU 秒」是顯示卡實際在算的秒數；「每解出一題的成本」是 50 題的總 GPU 秒除以解出的題數，是決定 0012 定的主要指標。</p>
+<div class="scroll">
+<table>
+<tr><th>條件</th><th>題數</th><th>解出</th><th>解題率（95% 區間）</th><th>取得上下文 GPU 秒/題</th><th>解題 GPU 秒/題</th><th>每解出一題的 GPU 秒</th><th>最後沒有產生修補的次數</th></tr>
+<tr><td><code>oracle</code></td><td class="num">32</td><td class="num">7</td><td class="num">21.9%（11.0–38.8）</td><td class="num">0.00</td><td class="num">55.2</td><td class="num">252</td><td class="num">10</td></tr>
+<tr><td><code>codescout</code></td><td class="num">32</td><td class="num">4</td><td class="num">12.5%（5.0–28.1）</td><td class="num">7.92</td><td class="num">56.8</td><td class="num">518</td><td class="num">7</td></tr>
+<tr><td><code>semantic</code></td><td class="num">32</td><td class="num">5</td><td class="num">15.6%（6.9–31.8）</td><td class="num">71.11</td><td class="num">50.0</td><td class="num">775</td><td class="num">16</td></tr>
+</table>
+</div>
+<p><strong>這些數字能支持的說法：</strong></p>
+<ul>
+<li>semantic 取得上下文的成本（每題 71 GPU 秒，含每題各自建索引）比解題本身（50 GPU 秒）還高，所以每解出一題的成本最高。CodeScout 取得上下文只多 8 GPU 秒。</li>
+<li>塞進 8 千個 token 的上下文（semantic、BM25）時，模型有一半的題目最後沒有改任何檔案就結束（semantic 16/32）；CodeScout 的上下文平均只有 406 個 token，這種情況是 7/32。我讀了三個案例的原始紀錄，是模型自己停住或宣告完成，不是系統出錯。這是可以放進投影片的觀察。</li>
+</ul>
+<p><strong>這些數字不能支持的說法：</strong></p>
+<ul>
+<li>「某個方法解題率比較高」。4、5、7 題之間的差距，成對檢定的 p 值是 0.375 和 0.625，跑滿 50 題也多半分不出來。決定 0012 當時已寫明「每個條件大約只解出 7–10 題，小差距沒有結論」。</li>
+<li>「哪一種上下文最划算」的最終答案。事先定好的規則（決定 0013）是比每解出一題的成本，而這個排名取決於 semantic 是否計入重新計時的成本（計入是 775，不計入會變成 320 而排到 CodeScout 前面）。明天一定要帶三個成本檔；程式現在漏帶時會直接報錯停下。</li>
+</ul>
+
+<h2>3. 檢查了什麼、結果如何</h2>
+<div class="scroll">
+<table>
+<tr><th>檢查</th><th>結果</th><th>依據</th></tr>
+<tr><td>VM 上的執行紀錄</td><td><span class="chip done">通過</span></td><td>22:01 讀到 100 筆完成、0 失敗、0 斷線。</td></tr>
+<tr><td>三個條件的設定是否一致</td><td><span class="chip done">通過</span></td><td>每個條件只有一種伺服器設定；排隊時間 ≤ 0.01 秒；沒有 GPU 秒大於總時間的紀錄。</td></tr>
+<tr><td>成本檔是否涵蓋同樣 50 題</td><td><span class="chip done">通過</span></td><td>CodeScout、semantic、BM25 三個重新計時的檔案都剛好是 <code>data/subset50.jsonl</code> 的 50 題。</td></tr>
+<tr><td>解題率、區間、成本、McNemar 檢定的計算</td><td><span class="chip done">通過</span></td><td>獨立的驗證代理不使用我們的程式庫重算一次，六個條件全部吻合。</td></tr>
+<tr><td>記憶體成本的成對比較</td><td><span class="chip done">原本不通過，已修正</span></td><td>第 4 節第 1 項。修正後 semantic 對 oracle 是 919（−3,157 到 10,595），和主表的差、和驗證代理獨立算出的數字都相同。</td></tr>
+<tr><td>修補位置、部分測試通過、失敗類型（決定 0012 的必要指標 5–7）</td><td><span class="chip none">不通過</span></td><td>第 4 節第 3、4 項。</td></tr>
+<tr><td>故意放進錯誤資料，看程式會不會發現</td><td><span class="chip done">原本 7 種抓到 2 種，修正後 6 種</span></td><td>原本只有重複的紀錄、成本檔缺題會被擋下。修正後用同一批錯誤資料重測：少一題、紀錄被標成系統錯誤、結束代碼不是 0，表格下方都會點名那一題；紀錄與測試報告不一致會直接報錯停下。還抓不到的只剩「成本檔單位錯（放大 1000 倍）」，這種錯在表上會顯示每題 7,915 GPU 秒，一眼看得出來。</td></tr>
+<tr><td>測試</td><td><span class="chip done">171 個通過</span></td><td>修正後跑整套測試：171 通過、5 個略過（RepoMap 的測試，要用它自己的環境跑）、2 個需要網路的未選。<code>tests/methods/test_bm25.py</code> 和 <code>test_semantic.py</code> 沒有跑，因為這台電腦的環境沒有裝它們要的套件（和這次修改無關）。</td></tr>
+</table>
+</div>
+
+<h2>4. 發現的問題（依嚴重程度）</h2>
+<div class="scroll">
+<table>
+<tr><th>#</th><th>問題</th><th>具體例子</th><th>影響</th><th>處理</th></tr>
+<tr><td>1</td><td>記憶體成本的成對比較，用了和主表不同的算法（<code>scripts/summarize_stage2.py</code> 第 85–87 行，多乘了取得上下文的時間）。</td><td>semantic 對 oracle：主表兩者相差 919，成對比較那一列卻寫 +6,535 而且區間不含 0。對 <code>tool</code>（9 題）：正確是 −294，程式寫 +7,826。</td><td>正負號和「是否顯著」都會錯。</td><td id="s1"><span class="chip done">已修正</span><br>有測試；真實資料上已和主表一致。</td></tr>
+<tr><td>2</td><td>6 筆紀錄的 token 數和步數是 0（<code>django-12143</code>、<code>django-15569</code>，三個條件都有），但其實有跑、也有修補，4 筆還解出來了。</td><td>OpenHands 存下來的對話紀錄只有 3 個事件；伺服器的計數器顯示真的有 9–16 次請求。</td><td>平均 token、步數、記憶體成本被低估。token 和步數可以從伺服器計數器補回；最長請求只能給範圍。Victor 的紀錄多半有同樣情況。</td><td id="s2"><span class="chip wait">明早修</span></td></tr>
+<tr><td>3</td><td>決定 0012 的必要指標 5–7 只有函式，沒有任何程式會對一整批結果產生表格。</td><td><code>src/cvc/stage2_metrics.py</code> 只被自己的測試呼叫。</td><td>明天表上會少三欄。</td><td id="s3"><span class="chip wait">明早寫</span></td></tr>
+<tr><td>4</td><td>函式層級的修補位置分數，對「類別裡的方法」會算成 0。</td><td>CodeScout 的 <code>django-11179</code> 解出來了，改的正是標準答案的 <code>Collector.delete</code>，分數卻是 0。66 個檔案正確的修補裡有 43 個被算成 0。</td><td>這一欄目前不能用；檔案層級的分數是對的。</td><td id="s4"><span class="chip wait">明早修</span></td></tr>
+<tr><td>5</td><td>跑滿 100 步的那一次被標成 <code>crash</code>，應該是 <code>max_steps</code>。</td><td>semantic 的 <code>django-15930</code>。原因是程式找的字串和實際的錯誤代碼 <code>MaxIterationsReached</code> 對不上。</td><td>失敗類型會被歸錯。另外紀錄沒有存「模型自己停住」或「宣告完成」，都算成 <code>ok</code>。</td><td id="s5"><span class="chip done">標籤已修正</span><br>有測試。已存的紀錄明早在本機重建一次就會更正。「怎麼結束的」明早和第 3 項一起從原始輸出統計。</td></tr>
+<tr><td>6</td><td>算表程式缺少防呆。</td><td>少一題時題數從 32 變 31 而沒有任何提示；成本檔的條件名稱打錯會被忽略；多重比較的校正把 <code>oracle-loc</code> 也算進去，和決定 0012「每個上下文條件對 <code>tool</code>」不一致。</td><td>明天時間緊，最怕這種安靜的錯。</td><td id="s6"><span class="chip done">已修正</span><br>題數顯示成「32 of 50」並點名缺的題；加 <code>--require-complete</code> 時不完整就回傳失敗；成本檔條件名稱錯、該帶成本檔而沒帶、題目不在 50 題內都會報錯；校正只涵蓋決定 0012 的四個上下文條件；紀錄與測試報告不一致會報錯。</td></tr>
+<tr><td>7</td><td>取捨圖、補回差距的比例、Stage 1 品質對 Stage 2 成功率，都還沒有程式。主表也還沒有「記憶體 × 總時間」和時間三分法這兩項。</td><td>—</td><td>論文和投影片需要。</td><td id="s7"><span class="chip run">兩欄已加</span><br>「記憶體 × 總時間」和時間三分法已在主表。取捨圖、補回差距的比例明早寫。</td></tr>
+</table>
+</div>
+<p>驗證代理另外說「接近上下文上限的三次被標成 <code>ok</code>，標籤不可信」。我回 VM 讀了原始紀錄：那三次是模型自己停住或宣告完成，並沒有收到上下文超出上限的錯誤，所以標籤本身沒有錯，只是紀錄少存了「怎麼結束的」這個資訊（併入第 5 項）。</p>
+
+<h2>5. 要轉給 Victor 的一件事</h2>
+<p>之前草擬的打包指令排除了整個 <code>logs</code> 資料夾，但每題的測試報告 <code>report.json</code> 就在裡面，必要指標 6（部分測試通過）和 7（失敗類型）要靠它。請他改用下面這條，只排除大檔：</p>
+<pre>cd ~/context-vs-capacity
+tar czf victor-stage2.tgz --exclude='*.tar' --exclude='test_output.txt' runs/stage2</pre>
+<p>另外請他保留 <code>tool</code> 那 21 題的兩次結果（兩次都留，可以用來估計同一題重跑的差異）。</p>
+
+<h2>6. 還開著的風險</h2>
+<div class="scroll">
+<table>
+<tr><th>風險</th><th>現況</th><th>備案</th></tr>
+<tr><td>30B 伺服器什麼時候拿到顯示卡</td><td>你的工作 <code>14413511</code> 還在排隊，排程器不給預估時間。你的 4B 工作 03:01 到期、Victor 的 03:19 到期，之後才有卡釋出。Victor 還沒有送出 30B 的工作。</td><td>中午時 30B 那一列很可能只有部分題數。完全沒有的話，解題率用已發表的 45.2% 並註明來源，但 30B 的成本就沒有自己量的數字，論文只能寫成 4B 的成本研究（決定 0012 的範圍本來就是這樣）。</td></tr>
+<tr><td>基準線 <code>tool</code> 在另一台 VM、另一張卡上跑</td><td>同型號顯示卡、同一組軟體版本。</td><td>你的 VM 有前 9 題的 <code>tool</code>，明早和 Victor 的同 9 題比對；他重跑兩次的 21 題可估計重跑差異。</td></tr>
+<tr><td>Insomnia 班級共用空間快滿</td><td>21:59 剩 19G，還在減少。你的 4B 伺服器記錄檔在上面。</td><td>結果檔都存在 GCP 的 VM 上，不在這個空間；我已把小檔案複製一份到本機（<code>runs/stage2-backups/</code>）。</td></tr>
+<tr><td>Victor 的 <code>oracle-loc</code> 是 49 題還是 50 題</td><td>等他回覆。</td><td>表上註明題數。</td></tr>
+</table>
+</div>
+
+<h2>7. 明天早上的順序</h2>
+<ol>
+<li>看 30B 跑到哪裡；把 <code>cvc-dev-cpu-2</code> 的完整結果複製回來；收 Victor 的壓縮檔。</li>
+<li>用修好的程式重建紀錄、驗證兩邊資料、比對兩台 VM 共同的 9 題。</li>
+<li>出主表、必要指標 5–7、取捨圖；決定 0013 的規則在 50 題上算一次。</li>
+<li>11:00 前給你本機的結果報告，下午做投影片。</li>
+</ol>
+
+<details>
+<summary>我在這次檢查中自己做的決定（可以要求我撤回）</summary>
+<ul>
+<li>把 VM 上的小結果檔（紀錄、修補、測試報告，共 176 KB）唯讀複製一份到本機 <code>runs/stage2-backups/cpu2-small-files-20261215T0255Z.tgz</code>（不進 git）。</li>
+<li>派了一個全新、唯讀的驗證代理獨立重算，並把它的每項發現都對照過程式和資料才寫進來。</li>
+<li>在兩台 VM 和 Insomnia 上只做了輕量的唯讀讀取；沒有啟動、停止或更改任何工作。</li>
+<li>今晚的修正改了 <code>scripts/summarize_stage2.py</code>、<code>src/cvc/stage2_summary.py</code>、<code>scripts/run_stage2.py</code> 和兩個測試檔，只在本機分支 <code>stage2-grid-cpu2</code> 上提交，沒有推送。VM 上正在跑的程式是之前複製過去的版本，不受影響。</li>
+<li>編輯後的自動檢查要求整理 <code>scripts/run_stage2.py</code> 裡原本就有的寫法：我套用了兩處不改變行為的整理；另外兩處它建議把錯誤類型改成 <code>TypeError</code>，但現有測試指定要 <code>ValueError</code>，所以我保留原行為並在那兩行加註記。</li>
+<li>「紀錄和測試報告必須一致」的檢查原本排在明早，我提前到今晚做，因為它保護的是最重要的數字（是否解出）。目前 123 筆紀錄全部一致。</li>
+<li>這份報告只存在本機，沒有發布，也沒有推送任何東西。</li>
+</ul>
+</details>
+</main>
+</body>
+</html>
