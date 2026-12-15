@@ -9,10 +9,10 @@ import shutil
 import subprocess
 import tempfile
 from collections import defaultdict
+from collections.abc import Callable, Generator, Iterable
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Callable, Generator, Iterable
 
 from cvc.bundle import Span, norm_path
 
@@ -120,16 +120,34 @@ def _ensure_bare_clone(repo_url: str, bare: Path) -> None:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def _bare_clone(repo_url: str, repos_dir: Path) -> Path:
+    repos_dir.mkdir(parents=True, exist_ok=True)
+    name = repo_url.rstrip("/").removesuffix(".git").replace("/", "_").replace(":", "_")
+    bare = repos_dir / f"{name}.git"
+    _ensure_bare_clone(repo_url, bare)
+    return bare
+
+
+def source_at(repo_url: str, base_commit: str, repos_dir: Path) -> Callable[[str], str | None]:
+    """Reader of repo-relative files as they are at `base_commit`, straight from the cached bare
+    clone (no checkout). The reader returns None for a path the commit does not have."""
+    bare = _bare_clone(repo_url, repos_dir)
+    _git("cat-file", "-e", f"{base_commit}^{{commit}}", cwd=bare)
+
+    def read(path: str) -> str | None:
+        r = subprocess.run(["git", "show", f"{base_commit}:{path}"], cwd=bare, capture_output=True)
+        return r.stdout.decode("utf-8") if r.returncode == 0 else None
+
+    return read
+
+
 @contextmanager
 def repo_at(repo_url: str, base_commit: str, repos_dir: Path) -> Generator[Path]:
     """Check out `base_commit` in a temporary worktree of a cached bare clone.
 
     The worktree is removed on exit, so checkouts never pile up against file quotas.
     """
-    repos_dir.mkdir(parents=True, exist_ok=True)
-    name = repo_url.rstrip("/").removesuffix(".git").replace("/", "_").replace(":", "_")
-    bare = repos_dir / f"{name}.git"
-    _ensure_bare_clone(repo_url, bare)
+    bare = _bare_clone(repo_url, repos_dir)
     work = Path(tempfile.mkdtemp(prefix="wt-", dir=repos_dir))
     _git("worktree", "add", "--detach", "--force", str(work), base_commit, cwd=bare)
     try:

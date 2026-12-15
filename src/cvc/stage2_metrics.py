@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import ast
 import re
-from typing import Any, Mapping, Sequence
+import warnings
+from collections.abc import Callable, Mapping, Sequence
+from typing import Any
 
 from cvc.bundle import norm_path
 
 _DIFF_FILE_RE = re.compile(r"^diff --git a/(.+?) b/(.+)$")
 _HUNK_HEADER_RE = re.compile(r"^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@\s*(.*)$")
+_HUNK_RANGE_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 _DEF_RE = re.compile(r"(?:async\s+)?def\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(")
 
 
@@ -67,15 +71,181 @@ def extract_patch_locations(patch: str) -> tuple[set[str], set[str]]:
     return files, funcs
 
 
+def _patch_sections(patch: str) -> list[tuple[str | None, str | None, list[tuple[int, int, list[str]]]]]:
+    """Each file of a unified diff as (old path, new path, hunks); a hunk is (old start, new start, lines)."""
+    sections: list[tuple[str | None, str | None, list[tuple[int, int, list[str]]]]] = []
+    old = new = None
+    hunks: list[tuple[int, int, list[str]]] = []
+    left_old = left_new = 0
+    started = False
+
+    def side(text: str) -> str | None:
+        path = text.split("\t", 1)[0].strip()
+        return None if path == "/dev/null" else norm_path(path[2:] if path[:2] in ("a/", "b/") else path)
+
+    for raw in patch.split("\n"):  # not splitlines(): a form feed inside a source line is not a line end
+        if left_old or left_new:
+            if raw.startswith("\\"):
+                continue
+            tag = raw[:1] or " "
+            if tag not in " +-":
+                raise ValueError(f"unexpected line inside a hunk of {new or old}: {raw!r}")
+            left_old -= tag in " -"
+            left_new -= tag in " +"
+            hunks[-1][2].append(tag + raw[1:])
+            continue
+        m_file = _DIFF_FILE_RE.match(raw)
+        if m_file:
+            if started:
+                sections.append((old, new, hunks))
+            old, new, hunks, started = norm_path(m_file.group(1)), norm_path(m_file.group(2)), [], True
+        elif raw.startswith("--- ") and started and not hunks:
+            old = side(raw[4:])
+        elif raw.startswith("+++ ") and started and not hunks:
+            new = side(raw[4:])
+        elif started and (m := _HUNK_RANGE_RE.match(raw)):
+            left_old = int(m.group(2) or 1)
+            left_new = int(m.group(4) or 1)
+            hunks.append((int(m.group(1)), int(m.group(3)), []))
+    if started:
+        sections.append((old, new, hunks))
+    return sections
+
+
+def _definitions(body: Sequence[ast.stmt]) -> list[ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef]:
+    """Functions and classes of one level, including those under an `if`, `try`, `with` or loop."""
+    found: list[ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef] = []
+    for node in body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            found.append(node)
+            continue
+        for part in ("body", "orelse", "finalbody"):
+            found += _definitions(getattr(node, part, None) or [])
+        for handler in getattr(node, "handlers", None) or []:
+            found += _definitions(handler.body)
+    return found
+
+
+def _name_lookup(source: str) -> Callable[[int], tuple[str | None, str | None]]:
+    """Line number -> (function or `Class.method`, top-level class or function), as LocAgent names them."""
+    lines = source.split("\n")
+    spans: list[tuple[int, int, str | None, str]] = []
+
+    def span(node: ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef) -> tuple[int, int]:
+        # The syntax tree ends a body at its last statement; comments indented into the body follow it.
+        last = n = node.end_lineno or node.lineno
+        while n < len(lines):
+            text = lines[n].strip()
+            if text and not (text.startswith("#") and len(lines[n]) - len(lines[n].lstrip()) > node.col_offset):
+                break
+            n += 1
+            if text:
+                last = n
+        return min([node.lineno, *(d.lineno for d in node.decorator_list)]), last
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", SyntaxWarning)  # old sources use escapes such as "\*"
+        tree = ast.parse(source)
+    for node in _definitions(tree.body):
+        if isinstance(node, ast.ClassDef):
+            spans.append((*span(node), None, node.name))
+            for sub in _definitions(node.body):
+                if not isinstance(sub, ast.ClassDef):
+                    spans.append((*span(sub), f"{node.name}.{sub.name}", node.name))
+        else:
+            spans.append((*span(node), node.name, node.name))
+
+    def lookup(line: int) -> tuple[str | None, str | None]:
+        inside = [(fn, top) for lo, hi, fn, top in spans if lo <= line <= hi]
+        return next((fn for fn, _ in inside if fn), None), next((top for _, top in inside), None)
+
+    return lookup
+
+
+def edited_entities(
+    patch: str, read_source: Callable[[str], str | None]
+) -> tuple[set[str], set[str], set[str]]:
+    """Functions a patch edits, located in the source files and not in the diff text.
+
+    `read_source(path)` returns the file at the commit the patch applies to, or None when it does
+    not exist there. Removed lines are placed in that file and added lines in the patched file,
+    which is rebuilt here; a hunk that does not fit the source raises ValueError.
+
+    Returns `(entities, unparsed_sources, broken_by_patch)`. Entities are `file:Class.method` or
+    `file:function`, one level deep as in the LocAgent gold file. A file whose edits touch no
+    function gives `file:Class` for each top-level class it edits, which is the fallback
+    `cvc.oracle_loc` applies to the gold file. The second set holds files whose source does not
+    parse (no entities for them). The third holds files that no longer parse once patched; their
+    added lines are placed by the source line before them.
+    """
+    entities: set[str] = set()
+    unparsed: set[str] = set()
+    broken: set[str] = set()
+    for old_path, new_path, hunks in _patch_sections(patch):
+        name = new_path or old_path
+        if name is None or not name.endswith(".py"):
+            continue
+        source = read_source(old_path) if old_path is not None else None
+        if source is None and old_path is not None:
+            raise ValueError(f"the patch edits {old_path}, which the source does not have")
+        pre = (source or "").split("\n")
+        if pre[-1] == "":
+            pre.pop()
+        post: list[str] = []
+        removed: list[int] = []
+        added: list[tuple[int, int]] = []  # (line in the patched file, source line before it)
+        pos = 0
+        for old_start, _new_start, lines in hunks:
+            start = old_start - 1 if any(line[0] != "+" for line in lines) else old_start
+            post += pre[pos:start]
+            pos = start
+            for line in lines:
+                if line[0] == "+":
+                    post.append(line[1:])
+                    added.append((len(post), pos))
+                    continue
+                if pos >= len(pre) or pre[pos].rstrip() != line[1:].rstrip():
+                    raise ValueError(f"the patch does not match {old_path} at line {pos + 1}")
+                if line[0] == "-":
+                    removed.append(pos + 1)
+                else:
+                    post.append(pre[pos])
+                pos += 1
+        post += pre[pos:]
+        try:
+            pre_names = _name_lookup("\n".join(pre) + "\n")
+        except SyntaxError:
+            unparsed.add(name)
+            continue
+        found = [pre_names(n) for n in removed]
+        try:
+            post_names = _name_lookup("\n".join(post) + "\n")
+            found += [post_names(n) for n, _ in added]
+        except SyntaxError:
+            broken.add(name)
+            found += [pre_names(before) for _, before in added]
+        functions = {fn for fn, _ in found if fn}
+        entities |= {f"{name}:{e}" for e in (functions or {top for _, top in found if top})}
+    return entities, unparsed, broken
+
+
 def patch_location_f1(
     patch: str,
     gold_locations: Sequence[Mapping[str, Any]],
+    read_source: Callable[[str], str | None] | None = None,
 ) -> dict[str, float]:
-    """Compute file-level and function-level F1 between `patch` and gold locations."""
+    """Compute file-level and function-level F1 between `patch` and gold locations.
+
+    Pass `read_source` (see `edited_entities`) for the function level: without it the functions
+    come from the diff text alone, which misses a method whose `def` line is outside the hunk.
+    """
     if not patch or not patch.strip():
         return {"file_f1": 0.0, "function_f1": 0.0}
 
     pred_files, pred_funcs = extract_patch_locations(patch)
+    if read_source is not None:
+        named = edited_entities(patch, read_source)[0]
+        pred_funcs = {f"{f}:{sym.rsplit('.', 1)[-1]}" for f, sym in (e.rsplit(":", 1) for e in named)}
     gold_files: set[str] = set()
     gold_funcs: set[str] = set()
     for loc in gold_locations:
@@ -118,10 +288,14 @@ def classify_failure_type(
     resolved: bool,
     patch: str,
     patch_applied: bool,
-    file_f1: float,
+    file_f1: float | None,
     status: str = "ok",
 ) -> str | None:
-    """Assign one Decision 0012 P0-7 failure label per unresolved task, or `None` if resolved."""
+    """Assign one Decision 0012 P0-7 failure label per unresolved task, or `None` if resolved.
+
+    `file_f1` is None for a task with no gold location; an applied patch that does not resolve such
+    a task is `location_unknown`, since wrong file and right file cannot be told apart.
+    """
     if resolved:
         return None
     if status in {"max_steps", "timeout", "context_limit"}:
@@ -130,6 +304,8 @@ def classify_failure_type(
         return "no_patch"
     if not patch_applied:
         return "patch_not_applied"
+    if file_f1 is None:
+        return "location_unknown"
     if file_f1 <= 0.0:
         return "wrong_file"
     return "right_file_wrong_fix"

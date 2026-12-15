@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import difflib
+import warnings
+
 import pytest
 
 from cvc.stage2_metrics import (
     classify_failure_type,
+    edited_entities,
     extract_patch_locations,
     partial_test_pass,
     patch_location_f1,
@@ -127,3 +131,130 @@ def test_extract_patch_locations_ignores_unmodified_trailing_function_def() -> N
         patch, [{"file": "sympy/core/add.py", "class_name": "Add", "function_name": "_eval_is_zero"}]
     )
     assert scores == {"file_f1": 1.0, "function_f1": 1.0}
+
+
+# --- function-level location from the source at the base commit (decision 0012, P0 item 5) ---
+
+MOD = "pkg/deletion.py"
+SRC = """import os
+
+
+class Collector:
+    limit = 3
+
+    def collect(self, objs):
+        return list(objs)
+
+    def delete(self):
+        a = 1
+        b = 2
+        c = 3
+        d = 4
+        e = 5
+        f = 6
+        g = 7
+        return a + b + c + d + e + f + g
+
+
+def helper(x):
+    return x
+"""
+
+
+def _diff(old: str, new: str, path: str = MOD) -> str:
+    body = difflib.unified_diff(old.splitlines(keepends=True), new.splitlines(keepends=True), f"a/{path}", f"b/{path}")
+    return f"diff --git a/{path} b/{path}\n" + "".join(body)
+
+
+def _src(path: str) -> str | None:
+    return {MOD: SRC}.get(path)
+
+
+def test_a_method_is_found_when_the_hunk_shows_only_its_class() -> None:
+    # Seen on 2026-12-14: codescout django__django-11179 edits Collector.delete, the hunk header reads
+    # `class Collector:` and no `def` line is in the hunk, so the diff text alone names no function.
+    patch = _diff(SRC, SRC.replace("e = 5", "e = 50"))
+    assert "def " not in patch
+    assert edited_entities(patch, _src) == ({f"{MOD}:Collector.delete"}, set(), set())
+    gold = [{"file": MOD, "class_name": "Collector", "function_name": "delete"}]
+    assert patch_location_f1(patch, gold, read_source=_src) == {"file_f1": 1.0, "function_f1": 1.0}
+    assert patch_location_f1(patch, gold)["function_f1"] == 0.0  # the diff text alone
+
+
+def test_an_added_method_is_named_and_not_charged_to_the_method_before_it() -> None:
+    last = "        return a + b + c + d + e + f + g\n"
+    patch = _diff(SRC, SRC.replace(last, last + "\n    def undo(self):\n        return None\n"))
+    assert edited_entities(patch, _src)[0] == {f"{MOD}:Collector.undo"}
+
+
+def test_a_class_level_edit_names_the_class_as_the_gold_file_does() -> None:
+    patch = _diff(SRC, SRC.replace("limit = 3", "limit = 4"))
+    assert edited_entities(patch, _src)[0] == {f"{MOD}:Collector"}
+    gold = [{"file": MOD, "class_name": "", "function_name": "Collector"}]
+    assert patch_location_f1(patch, gold, read_source=_src)["function_f1"] == 1.0
+
+
+def test_a_method_edit_does_not_also_name_its_class() -> None:
+    patch = _diff(SRC, SRC.replace("limit = 3", "limit = 4").replace("e = 5", "e = 50"))
+    assert edited_entities(patch, _src)[0] == {f"{MOD}:Collector.delete"}
+
+
+def test_top_level_function_and_module_level_edits() -> None:
+    assert edited_entities(_diff(SRC, SRC.replace("return x", "return x + 1")), _src)[0] == {f"{MOD}:helper"}
+    assert edited_entities(_diff(SRC, SRC.replace("import os", "import sys")), _src)[0] == set()
+
+
+def test_a_new_file_names_the_functions_it_adds() -> None:
+    patch = (
+        "diff --git a/pkg/new.py b/pkg/new.py\nnew file mode 100644\n--- /dev/null\n+++ b/pkg/new.py\n"
+        "@@ -0,0 +1,2 @@\n+def made(x):\n+    return x\n"
+    )
+    assert edited_entities(patch, _src) == ({"pkg/new.py:made"}, set(), set())
+
+
+def test_a_patch_that_breaks_the_syntax_is_placed_by_the_source_and_reported() -> None:
+    patch = _diff(SRC, SRC.replace("e = 5", "e = (5"))
+    assert edited_entities(patch, _src) == ({f"{MOD}:Collector.delete"}, set(), {MOD})
+
+
+def test_a_patch_that_does_not_fit_the_source_is_refused() -> None:
+    patch = _diff(SRC.replace("d = 4", "d = 44"), SRC.replace("d = 4", "d = 44").replace("e = 5", "e = 50"))
+    with pytest.raises(ValueError, match="does not match"):
+        edited_entities(patch, _src)
+
+
+def test_files_that_are_not_python_have_no_entities() -> None:
+    patch = _diff("a\nb\n", "a\nc\n", path="docs/notes.txt")
+    assert edited_entities(patch, lambda path: "a\nb\n") == (set(), set(), set())
+
+
+def test_a_comment_added_at_the_end_of_a_function_body_belongs_to_that_function() -> None:
+    # Seen on 2026-12-14: oracle pytest-dev__pytest-7432 adds only an indented comment after the last
+    # statement of the gold function; the syntax tree ends the function at that statement.
+    last = "        return a + b + c + d + e + f + g\n"
+    patch = _diff(SRC, SRC.replace(last, last + "\n        # note\n"))
+    assert edited_entities(patch, _src)[0] == {f"{MOD}:Collector.delete"}
+    patch = _diff(SRC, SRC.replace(last, last + "\n# module-level note\n"))
+    assert edited_entities(patch, _src)[0] == set()
+
+
+def test_a_function_defined_under_a_module_level_if_is_found() -> None:
+    src = "import sys\n\nif sys.platform == 'win32':\n    def name():\n        return 'w'\nelse:\n    def name():\n        return 'p'\n"
+    patch = _diff(src, src.replace("return 'p'", "return 'posix'"))
+    assert edited_entities(patch, lambda path: src)[0] == {f"{MOD}:name"}
+
+
+def test_old_sources_with_invalid_escapes_parse_without_warnings() -> None:
+    src = 'def pattern():\n    return "\\*"\n'
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        patch = _diff(src, src.replace("return", "return  "))
+        assert edited_entities(patch, lambda path: src)[0] == {f"{MOD}:pattern"}
+
+
+def test_failure_type_says_so_when_the_task_has_no_gold_location() -> None:
+    # astropy__astropy-13398 has no row content in the LocAgent gold file, so its file F1 is not defined.
+    common = {"resolved": False, "patch": "diff --git a/x.py b/x.py\n", "patch_applied": True}
+    assert classify_failure_type(**common, file_f1=None) == "location_unknown"
+    assert classify_failure_type(**common, file_f1=None, status="max_steps") == "step_or_context_limit"
+    assert classify_failure_type(resolved=True, patch="", patch_applied=False, file_f1=None) is None

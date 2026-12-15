@@ -16,6 +16,7 @@ from cvc.tasks import (
     make_read_lines,
     repo_at,
     select_subset,
+    source_at,
     tasks_from_rows,
     write_issues,
 )
@@ -167,3 +168,18 @@ def test_git_failure_reports_stderr(tmp_path):
     with pytest.raises(RuntimeError, match="fatal"):
         with repo_at(str(tmp_path / "no-such-repo"), "0" * 40, tmp_path / "repos"):
             pass
+
+
+def test_source_at_reads_a_file_of_the_base_commit_without_a_checkout(local_repo, tmp_path):
+    src, sha = local_repo
+    (src / "a.py").write_text("changed later\n")
+    read = source_at(str(src), sha, tmp_path / "repos")
+    assert read("a.py") == "one\ntwo\n"
+    assert read("missing.py") is None
+    assert not list((tmp_path / "repos").glob("wt-*"))
+
+
+def test_source_at_refuses_a_commit_the_clone_does_not_have(local_repo, tmp_path):
+    src, _ = local_repo
+    with pytest.raises(RuntimeError, match="0000000"):
+        source_at(str(src), "0" * 40, tmp_path / "repos")

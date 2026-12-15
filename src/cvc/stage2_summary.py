@@ -18,7 +18,8 @@ from pathlib import Path
 from cvc.cost import RunRecord, aggregate, load_records
 
 
-def _accepted_attempts(root: Path, solver: str) -> list[tuple[Path, RunRecord]]:
+def accepted_attempts(root: Path, solver: str) -> list[tuple[Path, RunRecord]]:
+    """(attempt folder, record) per (condition, instance) for `solver`, from attempts with exit code 0."""
     seen: dict[tuple[str, str], Path] = {}
     out: list[tuple[Path, RunRecord]] = []
     for code in sorted(Path(root).glob(f"*/*.{solver}.*/exit-code")):
@@ -35,7 +36,7 @@ def _accepted_attempts(root: Path, solver: str) -> list[tuple[Path, RunRecord]]:
 
 def load_accepted(root: Path, solver: str) -> list[RunRecord]:
     """One record per (condition, instance) for `solver`, from attempts with exit code 0."""
-    return [rec for _, rec in _accepted_attempts(root, solver)]
+    return [rec for _, rec in accepted_attempts(root, solver)]
 
 
 def check_scores(root: Path, solver: str) -> list[tuple[str, str]]:
@@ -45,7 +46,7 @@ def check_scores(root: Path, solver: str) -> list[tuple[str, str]]:
     as resolved with no report in the folder (an unresolved run with no patch has no report).
     """
     unreported = []
-    for folder, rec in _accepted_attempts(root, solver):
+    for folder, rec in accepted_attempts(root, solver):
         reports = sorted(folder.glob(f"logs/run_evaluation/*/*/{rec.instance_id}/report.json"))
         for report in reports:
             scored = json.loads(report.read_text())[rec.instance_id]["resolved"]
