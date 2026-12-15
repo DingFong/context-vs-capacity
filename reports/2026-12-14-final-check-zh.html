@@ -53,11 +53,11 @@
 <body>
 <main>
 <h1>最後一次總檢查：論文目標、實驗、目前結果</h1>
-<p class="sub">Context vs. Capacity · 數據讀取時間 2026-12-14 21:55–22:15 EST · 修正狀態更新於 22:37 EST · 全部（含投影片）12/15 交 · 目標：12/15 中午前有可比較的數據</p>
+<p class="sub">Context vs. Capacity · 數據讀取時間 2026-12-14 21:55–22:15 EST · 修正狀態更新於 22:56 EST · 全部（含投影片）12/15 交 · 目標：12/15 中午前有可比較的數據</p>
 
 <div class="lead">
 <p><strong>結論一：正在跑的實驗沒有發現需要重跑的問題。</strong>你的 VM（<code>cvc-dev-cpu-2</code>）4B 三個條件在 22:16 已進行到 107/150 題次、0 失敗、0 斷線，三個條件用的伺服器設定完全一樣，預計 23:45–00:30 跑完。實驗設計和論文的目標、和已記錄的決定都一致。</p>
-<p><strong>結論二：問題出在「算表的程式」，共 7 項，全部已對照真實資料確認。</strong>它們都不影響已經存下來的原始輸出，所以不用重跑任何題目，修好程式重算即可。其中最嚴重的一項會讓「記憶體成本」的比較結果正負號顛倒。<strong>今晚已修好第 1、3、4、5、6、7 項</strong>（每項先寫會失敗的測試再改，全部 198 個測試通過），另外加了一道「紀錄和測試報告必須一致」的檢查。只剩第 2 項：它需要 VM 上的伺服器計數檔，為了不在計時實驗進行中碰 VM，等 4B 部分跑完再做。詳見第 4 節。</p>
+<p><strong>結論二：問題出在「算表的程式」，共 7 項，全部已對照真實資料確認。</strong>它們都不影響已經存下來的原始輸出，所以不用重跑任何題目，修好程式重算即可。其中最嚴重的一項會讓「記憶體成本」的比較結果正負號顛倒。<strong>今晚已修好第 1、3、4、5、6、7 項</strong>（每項先寫會失敗的測試再改），另外加了一道「紀錄和測試報告必須一致」的檢查。今晚新寫的程式又交給第二個全新的驗證代理獨立重算：所有數字都重現，它另外找到的幾個漏洞也已修好（第 4c 節），目前 210 個測試全部通過。只剩第 2 項：它需要 VM 上的伺服器計數檔，為了不在計時實驗進行中碰 VM，等 4B 部分跑完再做。詳見第 4 節。</p>
 <p><strong>結論三：目前的數字合理，但差距在統計上分不出來。</strong>32 題中解出 4 題（CodeScout）、5 題（semantic）、7 題（oracle），都落在已發表的 4B 範圍（13.4%–19.6%）附近。跑滿 50 題也多半分不出解題率的高下；能站得住的是「成本」的比較，這也是決定 0012 原本就設定的報告方式。</p>
 <p><strong>需要你做的只有一件事：</strong>把第 5 節那條修正過的打包指令轉給 Victor。原本草擬的寫法會漏掉每題的測試報告檔。</p>
 </div>
@@ -109,7 +109,7 @@
 <tr><td>記憶體成本的成對比較</td><td><span class="chip done">原本不通過，已修正</span></td><td>第 4 節第 1 項。修正後 semantic 對 oracle 是 919（−3,157 到 10,595），和主表的差、和驗證代理獨立算出的數字都相同。</td></tr>
 <tr><td>修補位置、部分測試通過、失敗類型（決定 0012 的必要指標 5–7）</td><td><span class="chip done">原本不通過，已修正</span></td><td>第 4 節第 3、4 項。<code>scripts/stage2_post_metrics.py</code> 對 123 筆紀錄跑完：每列的類型加總等於題數，解出題數和主表相同。</td></tr>
 <tr><td>故意放進錯誤資料，看程式會不會發現</td><td><span class="chip done">原本 7 種抓到 2 種，修正後 6 種</span></td><td>原本只有重複的紀錄、成本檔缺題會被擋下。修正後用同一批錯誤資料重測：少一題、紀錄被標成系統錯誤、結束代碼不是 0，表格下方都會點名那一題；紀錄與測試報告不一致會直接報錯停下。還抓不到的只剩「成本檔單位錯（放大 1000 倍）」，這種錯在表上會顯示每題 7,915 GPU 秒，一眼看得出來。</td></tr>
-<tr><td>測試</td><td><span class="chip done">198 個通過</span></td><td>修正後跑整套測試：198 通過、5 個略過（RepoMap 的測試，要用它自己的環境跑）、2 個需要網路的未選。<code>tests/methods/test_bm25.py</code> 和 <code>test_semantic.py</code> 沒有跑，因為這台電腦的環境沒有裝它們要的套件（和這次修改無關）。</td></tr>
+<tr><td>測試</td><td><span class="chip done">210 個通過</span></td><td>22:56 跑整套測試：210 通過、5 個略過（RepoMap 的測試，要用它自己的環境跑）、2 個需要網路的未選。<code>tests/methods/test_bm25.py</code> 和 <code>test_semantic.py</code> 沒有跑，因為這台電腦的環境沒有裝它們要的套件（和這次修改無關）。</td></tr>
 </table>
 </div>
 
@@ -119,8 +119,8 @@
 <tr><th>#</th><th>問題</th><th>具體例子</th><th>影響</th><th>處理</th></tr>
 <tr><td>1</td><td>記憶體成本的成對比較，用了和主表不同的算法（<code>scripts/summarize_stage2.py</code> 第 85–87 行，多乘了取得上下文的時間）。</td><td>semantic 對 oracle：主表兩者相差 919，成對比較那一列卻寫 +6,535 而且區間不含 0。對 <code>tool</code>（9 題）：正確是 −294，程式寫 +7,826。</td><td>正負號和「是否顯著」都會錯。</td><td id="s1"><span class="chip done">已修正</span><br>有測試；真實資料上已和主表一致。</td></tr>
 <tr><td>2</td><td>6 筆紀錄的 token 數和步數是 0（<code>django-12143</code>、<code>django-15569</code>，三個條件都有），但其實有跑、也有修補，4 筆還解出來了。</td><td>OpenHands 存下來的對話紀錄只有 3 個事件；伺服器的計數器顯示真的有 9–16 次請求。</td><td>平均 token、步數、記憶體成本被低估。token 和步數可以從伺服器計數器補回；最長請求只能給範圍。Victor 的紀錄多半有同樣情況。</td><td id="s2"><span class="chip wait">等 4B 跑完</span><br>需要的伺服器計數檔只在 VM 上；4B 部分結束後唯讀複製回來再補。</td></tr>
-<tr><td>3</td><td>決定 0012 的必要指標 5–7 只有函式，沒有任何程式會對一整批結果產生表格。</td><td><code>src/cvc/stage2_metrics.py</code> 只被自己的測試呼叫。</td><td>明天表上會少三欄。</td><td id="s3"><span class="chip done">已完成</span><br><code>scripts/stage2_post_metrics.py</code>：每個條件一列，列出檔案與函式層級分數、通過的目標測試比例、弄壞原有測試的題數、七種結果類型。</td></tr>
-<tr><td>4</td><td>函式層級的修補位置分數，對「類別裡的方法」會算成 0。</td><td>CodeScout 的 <code>django-11179</code> 解出來了，改的正是標準答案的 <code>Collector.delete</code>，分數卻是 0。66 個檔案正確的修補裡有 43 個被算成 0。</td><td>這一欄目前不能用；檔案層級的分數是對的。</td><td id="s4"><span class="chip done">已修正</span><br>改成讀題目當時的原始碼來判斷每一行屬於哪個函式。被算成 0 的從 43 個降到 7 個（這 7 個確實改錯函式）；16 筆解出來且標準答案有指明函式的，全部是 1.0。另用一支不看語法樹的獨立程式比對，85 個修補中 78 個相同，其餘 7 個是新增檔案或新增方法，以新方法為準。</td></tr>
+<tr><td>3</td><td>決定 0012 的必要指標 5–7 只有函式，沒有任何程式會對一整批結果產生表格。</td><td><code>src/cvc/stage2_metrics.py</code> 只被自己的測試呼叫。</td><td>明天表上會少三欄。</td><td id="s3"><span class="chip done">已完成</span><br><code>scripts/stage2_post_metrics.py</code>：每個條件一列，列出檔案與函式層級分數、通過的目標測試比例、弄壞原有測試的題數與測試數、七種結果類型。</td></tr>
+<tr><td>4</td><td>函式層級的修補位置分數，對「類別裡的方法」會算成 0。</td><td>CodeScout 的 <code>django-11179</code> 解出來了，改的正是標準答案的 <code>Collector.delete</code>，分數卻是 0。66 個檔案正確的修補裡有 43 個被算成 0。</td><td>這一欄目前不能用；檔案層級的分數是對的。</td><td id="s4"><span class="chip done">已修正</span><br>改成讀題目當時的原始碼來判斷每一行屬於哪個函式。被算成 0 的從 43 個降到 7 個（這 7 個確實改錯函式）。22:56 補充：比對方式再改成連類別名稱一起比，原因和影響見第 4c 節；16 筆解出來且標準答案有指明函式的，全部是 1.0。另用一支不看語法樹的獨立程式比對，85 個修補中 78 個相同，其餘 7 個是新增檔案或新增方法，以新方法為準。</td></tr>
 <tr><td>5</td><td>跑滿 100 步的那一次被標成 <code>crash</code>，應該是 <code>max_steps</code>。</td><td>semantic 的 <code>django-15930</code>。原因是程式找的字串和實際的錯誤代碼 <code>MaxIterationsReached</code> 對不上。</td><td>失敗類型會被歸錯。另外紀錄沒有存「模型自己停住」或「宣告完成」，都算成 <code>ok</code>。</td><td id="s5"><span class="chip done">標籤已修正</span><br>有測試。已存的紀錄明早在本機重建一次就會更正。「怎麼結束的」明早和第 3 項一起從原始輸出統計。</td></tr>
 <tr><td>6</td><td>算表程式缺少防呆。</td><td>少一題時題數從 32 變 31 而沒有任何提示；成本檔的條件名稱打錯會被忽略；多重比較的校正把 <code>oracle-loc</code> 也算進去，和決定 0012「每個上下文條件對 <code>tool</code>」不一致。</td><td>明天時間緊，最怕這種安靜的錯。</td><td id="s6"><span class="chip done">已修正</span><br>題數顯示成「32 of 50」並點名缺的題；加 <code>--require-complete</code> 時不完整就回傳失敗；成本檔條件名稱錯、該帶成本檔而沒帶、題目不在 50 題內都會報錯；校正只涵蓋決定 0012 的四個上下文條件；紀錄與測試報告不一致會報錯。</td></tr>
 <tr><td>7</td><td>取捨圖、補回差距的比例、Stage 1 品質對 Stage 2 成功率，都還沒有程式。主表也還沒有「記憶體 × 總時間」和時間三分法這兩項。</td><td>—</td><td>論文和投影片需要。</td><td id="s7"><span class="chip done">已完成</span><br>「記憶體 × 總時間」和時間三分法已在主表。<code>scripts/stage2_questions.py</code> 產生取捨表與圖、補回差距的比例、Stage 1 品質對 Stage 2 成功率。一支不使用我們程式庫的獨立程式重算，每個數字都相同。</td></tr>
@@ -128,22 +128,40 @@
 </div>
 <p>驗證代理另外說「接近上下文上限的三次被標成 <code>ok</code>，標籤不可信」。我回 VM 讀了原始紀錄：那三次是模型自己停住或宣告完成，並沒有收到上下文超出上限的錯誤，所以標籤本身沒有錯，只是紀錄少存了「怎麼結束的」這個資訊（併入第 5 項）。</p>
 
-<h2>4b. 新程式在目前資料上的結果（22:37 更新，尚未跑滿 50 題）</h2>
+<h2>4b. 新程式在目前資料上的結果（22:56 更新，尚未跑滿 50 題）</h2>
 <p>下面是今晚新寫的兩支程式對目前 123 筆紀錄的輸出，用來確認程式會動、數字合理；正式數字要等 50 題跑完。<code>tool</code>、<code>oracle-loc</code>、<code>bm25</code> 只有你 VM 上的前 9 題。</p>
 <div class="scroll">
 <table>
-<tr><th>條件</th><th>題數</th><th>檔案分數</th><th>函式分數</th><th>目標測試通過比例</th><th>弄壞原有測試的題數</th><th>解出</th><th>沒有修補</th><th>達到上限</th><th>改錯檔案</th><th>檔案對、修法錯</th></tr>
-<tr><td><code>tool</code></td><td class="num">9</td><td class="num">0.648</td><td class="num">0.487</td><td class="num">0.222</td><td class="num">3</td><td class="num">1</td><td class="num">1</td><td class="num">0</td><td class="num">1</td><td class="num">6</td></tr>
-<tr><td><code>bm25</code></td><td class="num">9</td><td class="num">0.444</td><td class="num">0.375</td><td class="num">0.111</td><td class="num">1</td><td class="num">1</td><td class="num">4</td><td class="num">0</td><td class="num">1</td><td class="num">3</td></tr>
-<tr><td><code>codescout</code></td><td class="num">32</td><td class="num">0.708</td><td class="num">0.611</td><td class="num">0.176</td><td class="num">11</td><td class="num">4</td><td class="num">6</td><td class="num">1</td><td class="num">2</td><td class="num">19</td></tr>
-<tr><td><code>semantic</code></td><td class="num">32</td><td class="num">0.406</td><td class="num">0.367</td><td class="num">0.176</td><td class="num">3</td><td class="num">5</td><td class="num">13</td><td class="num">3</td><td class="num">2</td><td class="num">9</td></tr>
-<tr><td><code>oracle</code></td><td class="num">32</td><td class="num">0.656</td><td class="num">0.589</td><td class="num">0.270</td><td class="num">7</td><td class="num">7</td><td class="num">7</td><td class="num">3</td><td class="num">1</td><td class="num">14</td></tr>
-<tr><td><code>oracle-loc</code></td><td class="num">9</td><td class="num">0.852</td><td class="num">0.875</td><td class="num">0.444</td><td class="num">1</td><td class="num">4</td><td class="num">0</td><td class="num">0</td><td class="num">1</td><td class="num">4</td></tr>
+<tr><th>條件</th><th>題數</th><th>檔案分數</th><th>函式分數</th><th>目標測試通過比例</th><th>弄壞原有測試的題數</th><th>弄壞的測試總數</th><th>解出</th><th>沒有修補</th><th>達到上限</th><th>改錯檔案</th><th>檔案對、修法錯</th></tr>
+<tr><td><code>tool</code></td><td class="num">9</td><td class="num">0.648</td><td class="num">0.438</td><td class="num">0.222</td><td class="num">3</td><td class="num">5</td><td class="num">1</td><td class="num">1</td><td class="num">0</td><td class="num">1</td><td class="num">6</td></tr>
+<tr><td><code>bm25</code></td><td class="num">9</td><td class="num">0.444</td><td class="num">0.375</td><td class="num">0.111</td><td class="num">1</td><td class="num">1</td><td class="num">1</td><td class="num">4</td><td class="num">0</td><td class="num">1</td><td class="num">3</td></tr>
+<tr><td><code>codescout</code></td><td class="num">32</td><td class="num">0.708</td><td class="num">0.578</td><td class="num">0.176</td><td class="num">11</td><td class="num">73</td><td class="num">4</td><td class="num">6</td><td class="num">1</td><td class="num">2</td><td class="num">19</td></tr>
+<tr><td><code>semantic</code></td><td class="num">32</td><td class="num">0.406</td><td class="num">0.367</td><td class="num">0.176</td><td class="num">3</td><td class="num">120</td><td class="num">5</td><td class="num">13</td><td class="num">3</td><td class="num">2</td><td class="num">9</td></tr>
+<tr><td><code>oracle</code></td><td class="num">32</td><td class="num">0.656</td><td class="num">0.556</td><td class="num">0.270</td><td class="num">7</td><td class="num">36</td><td class="num">7</td><td class="num">7</td><td class="num">3</td><td class="num">1</td><td class="num">14</td></tr>
+<tr><td><code>oracle-loc</code></td><td class="num">9</td><td class="num">0.852</td><td class="num">0.750</td><td class="num">0.444</td><td class="num">1</td><td class="num">3</td><td class="num">4</td><td class="num">0</td><td class="num">0</td><td class="num">1</td><td class="num">4</td></tr>
 </table>
 </div>
 <p>怎麼讀：以 <code>codescout</code> 為例，32 題中 4 題解出、6 題沒有產生修補、19 題「改對檔案但修法不對」。也就是說拿到 CodeScout 給的上下文後，4B 多半改在對的檔案，卡在寫不出正確的修法。<code>semantic</code> 有 13 題沒有產生修補，是三個條件裡最多的。「沒有套用成功的修補」這一類目前是 0，表中省略。</p>
 <p><strong>Stage 1 品質和 Stage 2 成功有沒有關係（論文的次要問題）：</strong><code>codescout</code> 解出的 4 題，Stage 1 的行層級召回率平均 0.376，沒解出的 28 題平均 0.131（相關係數 0.38，置換檢定 p = 0.032）。<code>semantic</code> 是 0.672 對 0.421（p = 0.195）。題數還少，先當作方向性的觀察。</p>
 <p><strong>補回差距的比例（論文的主問題二）：</strong>目前只有 9 題同時有 4B <code>tool</code> 和其他條件，而且 30B 還沒跑，所以現在的數字沒有意義；程式已經會在缺 30B 結果時停下來，要明確指定才會改用已發表的 45.2%。</p>
+
+<h2>4c. 第二次獨立驗證：今晚新寫的兩支程式（22:56 更新）</h2>
+<p>今晚新寫的「必要指標 5–7」和「取捨圖、補回差距的比例」兩支程式，我另外交給一個沒看過這段對話、只能讀不能改的驗證代理，請它用自己寫的程式從原始檔案重算一次。</p>
+<p><strong>結果：所有數字都重現。</strong>目標測試通過比例、弄壞原有測試的數量、失敗類型，123 筆全部相同。修補位置分數 123 筆中 121 筆相同；另外 2 筆的差別來自已經寫明的規則（只加一行註解也算改到那個函式；修補後留下語法錯誤時怎麼歸屬）。取捨表的每一格、補回差距的每個數字、相關係數和 p 值也都相同。它沒有發現放寬測試或把答案寫死的情況。</p>
+<p><strong>它另外找到的問題，以及處理結果</strong>（本機提交 <code>58bbe04</code>，每項都先寫會失敗的測試）：</p>
+<div class="scroll">
+<table>
+<tr><th>問題</th><th>例子</th><th>處理</th></tr>
+<tr><td>函式層級分數只比對函式名稱，沒有比對它屬於哪個類別。</td><td><code>django__django-13012</code>：標準答案是在 <code>ExpressionWrapper</code> 類別裡加上 <code>get_group_by_cols</code>；4B 改的是同一個檔案裡 <code>OrderBy</code> 類別的同名方法，而且這題沒解出來。舊算法卻給滿分 1.0。</td><td><span class="chip done">已修正</span><br>改成連類別一起比對。123 筆中只有這一題的 4 筆受影響（三筆 1.0 → 0，一筆 0.4 → 0），整體平均從 0.534 變成 0.504。第 4b 節的表已更新。</td></tr>
+<tr><td>「必要指標 5–7」的程式沒有核對紀錄和測試報告是否一致（主表的程式有，這支沒有）。</td><td>驗證代理把一筆紀錄改成「解出」，程式沒有發現，那一題就被算進「解出」。</td><td><span class="chip done">已修正</span><br>不一致就停下來，並指出是哪一次執行。目前 123 筆全部一致。</td></tr>
+<tr><td>「弄壞原有測試」那一欄數的是題數，決定 0012 要的是測試數。</td><td><code>semantic</code> 只有 3 題弄壞原有測試，但共弄壞 120 個。</td><td><span class="chip done">已修正</span><br>兩個數字都列。</td></tr>
+<tr><td>取捨表「各列不是同一批題目」的提醒只比題數。</td><td>兩列都是 32 題、但題目不同時，不會提醒。</td><td><span class="chip done">已修正</span><br>改成比對實際的題目。</td></tr>
+<tr><td>成本檔少一題時，錯誤訊息只有題號。</td><td>—</td><td><span class="chip done">已修正</span><br>會說是哪個條件的成本檔少了哪一題。</td></tr>
+<tr><td>有四行程式沒有測試保護：只刪除不新增的修補、函式上方以 <code>@</code> 開頭的那一行、不帶前後文的純新增修補、百分位數的算法。</td><td>把那一行故意改錯，原有的測試照樣通過。</td><td><span class="chip done">已補測試</span><br>四個新測試；在隔離的副本裡把那幾行改錯，新測試都會失敗。</td></tr>
+</table>
+</div>
+<p><strong>還沒關掉的一個缺口：修補「套不上去」的題目。</strong>決定 0012 規定這種情況算沒解出，並歸在「修補套不上去」這一類。但就我對評分工具的了解（還沒有到 VM 上讀它的原始碼確認），修補套不上去時它不會產生測試報告，而是把那一題列為錯誤。我們的執行流程遇到錯誤會重試三次，之後在紀錄檔寫下 <code>NOT DONE</code> 並跳到下一題。結果是那一題會從該條件裡消失，而不是算成沒解出。</p>
+<p><strong>到 22:16 為止這種情況沒有發生過</strong>：你的 VM 是 0 次失敗，本機的 85 份測試報告都顯示修補有套用成功。處理方式是明早出表前先查兩台 VM 的 <code>grid.log</code> 有沒有 <code>FAILED</code> 或 <code>NOT DONE</code>；如果有、而且原因是修補套不上去，就依決定 0012 把那一題補成沒解出並在表下註明。4B 部分跑完後，我會到 VM 上讀評分工具的原始碼確認它的行為。在確認之前，表上「修補套不上去」那一欄的註解只寫它實際數的是什麼（測試報告裡 <code>patch_successfully_applied</code> 為否的題數）。</p>
 
 <h2>5. 要轉給 Victor 的一件事</h2>
 <p>之前草擬的打包指令排除了整個 <code>logs</code> 資料夾，但每題的測試報告 <code>report.json</code> 就在裡面，必要指標 6（部分測試通過）和 7（失敗類型）要靠它。請他改用下面這條，只排除大檔：</p>
@@ -158,6 +176,7 @@ tar czf victor-stage2.tgz --exclude='*.tar' --exclude='test_output.txt' runs/sta
 <tr><td>30B 伺服器什麼時候拿到顯示卡</td><td>你的工作 <code>14413511</code> 還在排隊，排程器不給預估時間。你的 4B 工作 03:01 到期、Victor 的 03:19 到期，之後才有卡釋出。Victor 還沒有送出 30B 的工作。</td><td>中午時 30B 那一列很可能只有部分題數。完全沒有的話，解題率用已發表的 45.2% 並註明來源，但 30B 的成本就沒有自己量的數字，論文只能寫成 4B 的成本研究（決定 0012 的範圍本來就是這樣）。</td></tr>
 <tr><td>基準線 <code>tool</code> 在另一台 VM、另一張卡上跑</td><td>同型號顯示卡、同一組軟體版本。</td><td>你的 VM 有前 9 題的 <code>tool</code>，明早和 Victor 的同 9 題比對；他重跑兩次的 21 題可估計重跑差異。</td></tr>
 <tr><td>Insomnia 班級共用空間快滿</td><td>21:59 剩 19G，還在減少。你的 4B 伺服器記錄檔在上面。</td><td>結果檔都存在 GCP 的 VM 上，不在這個空間；我已把小檔案複製一份到本機（<code>runs/stage2-backups/</code>）。</td></tr>
+<tr><td>修補套不上去的題目會從條件裡消失（第 4c 節）</td><td>到 22:16 為止 0 次。</td><td>明早先查兩台 VM 的 <code>grid.log</code>；有的話依決定 0012 補成沒解出，表下註明。</td></tr>
 <tr><td>Victor 的 <code>oracle-loc</code> 是 49 題還是 50 題</td><td>等他回覆。</td><td>表上註明題數。</td></tr>
 </table>
 </div>
@@ -165,7 +184,7 @@ tar czf victor-stage2.tgz --exclude='*.tar' --exclude='test_output.txt' runs/sta
 <h2>7. 明天早上的順序</h2>
 <ol>
 <li>看 30B 跑到哪裡；把 <code>cvc-dev-cpu-2</code> 的完整結果複製回來；收 Victor 的壓縮檔。</li>
-<li>用修好的程式重建紀錄、驗證兩邊資料、比對兩台 VM 共同的 9 題。</li>
+<li>查兩台 VM 的 <code>grid.log</code> 有沒有 <code>FAILED</code> 或 <code>NOT DONE</code>。用修好的程式重建紀錄（<code>infra/gcp/stage2-grid/rerecord.py</code>，今晚已寫好並測過，會列出每個改變的欄位）、驗證兩邊資料、比對兩台 VM 共同的 9 題。</li>
 <li>用今晚寫好的三支程式出主表、必要指標 5–7、取捨圖與補回差距的比例；決定 0013 的規則在 50 題上算一次。</li>
 <li>11:00 前給你本機的結果報告，下午做投影片。</li>
 </ol>
@@ -182,6 +201,10 @@ tar czf victor-stage2.tgz --exclude='*.tar' --exclude='test_output.txt' runs/sta
 <li>22:16 之後接著做了原本排在明早的第 3、4、7 項（本機提交 <code>65372b5</code>、<code>882a138</code>，沒有推送）。這段時間沒有讀取或更改任何 VM 或 Insomnia 上的東西。</li>
 <li>修補位置的「檔案層級分數」把模型自己新增的草稿測試檔也算成改錯的檔案（85 個修補中有 8 個），這是沿用 CodeScout 的算法；報表時會註明。</li>
 <li>取捨圖用程式直接寫成 SVG 檔，沒有安裝任何新套件。</li>
+<li>22:37 之後：把今晚新寫的程式交給第二個驗證代理檢查，並依它的發現修正（本機提交 <code>d757e03</code>、<code>58bbe04</code>，沒有推送）。這段時間同樣沒有讀取或更改任何 VM 或 Insomnia 上的東西，只讀了本機兩個背景監看程式的輸出檔（都還沒有動靜）。</li>
+<li>函式層級分數改成連類別一起比對。這會改變一個報表數字的算法；我的理由是舊算法在 <code>django__django-13012</code> 上明顯給錯分。組員原本寫的是只比名稱，如果你想維持原本的比法，可以要求我撤回。</li>
+<li>寫了 <code>infra/gcp/stage2-grid/rerecord.py</code>：明早在複製回來的資料上用修好的程式重建每一筆紀錄；預設只列出差異、不寫入，加上 <code>--write</code> 才會覆寫，而且保留舊檔。</li>
+<li>沒有為「修補套不上去」這種還沒發生過的情況預先加處理程式；先確認評分工具的實際行為再決定。</li>
 <li>這份報告只存在本機，沒有發布，也沒有推送任何東西。</li>
 </ul>
 </details>
