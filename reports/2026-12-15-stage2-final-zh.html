@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Context vs. Capacity：Stage 2 最終結果，八個組合（2026-12-15 18:06 EST）</title>
+<style>
+  :root {
+    --bg: #fbfaf7; --panel: #ffffff; --ink: #1d1f23; --muted: #5d636e; --line: #dcd9d1;
+    --done-bg: #e3f1e6; --done-ink: #1f5c33; --run-bg: #e2ecfa; --run-ink: #1c4a8a;
+    --wait-bg: #fbf0d3; --wait-ink: #6f5206; --none-bg: #f7dfdc; --none-ink: #8a2419;
+    --accent: #1c4a8a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16181c; --panel: #1e2126; --ink: #e8e6e1; --muted: #a2a8b3; --line: #343841;
+      --done-bg: #1c3a26; --done-ink: #a5dcb5; --run-bg: #1b2f4d; --run-ink: #a9c8f5;
+      --wait-bg: #40340f; --wait-ink: #efd58a; --none-bg: #4a211c; --none-ink: #f3b2a9;
+      --accent: #a9c8f5;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.65 -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 1.6rem; line-height: 1.3; margin: 0 0 6px; text-wrap: balance; }
+  h2 { font-size: 1.2rem; margin: 40px 0 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+  p { margin: 8px 0; max-width: 78ch; }
+  li { margin: 4px 0; max-width: 78ch; }
+  code { font-size: 0.9em; }
+  .sub { color: var(--muted); font-size: 0.92rem; }
+  .lead { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--accent);
+    border-radius: 6px; padding: 14px 18px; margin: 18px 0; }
+  .lead p, .lead li { max-width: none; }
+  .scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); margin: 10px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+  th, td { padding: 8px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+  th { font-weight: 600; color: var(--muted); font-size: 0.82rem; white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  .scroll td { white-space: nowrap; }
+  td.num, th.num { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+  tr.dim td { color: var(--muted); }
+  .chip { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; white-space: nowrap; }
+  .done { background: var(--done-bg); color: var(--done-ink); }
+  .run { background: var(--run-bg); color: var(--run-ink); }
+  .wait { background: var(--wait-bg); color: var(--wait-ink); }
+  .none { background: var(--none-bg); color: var(--none-ink); }
+  .fig { background: #ffffff; border: 1px solid var(--line); border-radius: 6px; padding: 6px; margin: 10px 0; max-width: 880px; }
+  .fig svg { display: block; width: 100%; height: auto; }
+  details { margin: 10px 0; }
+  summary { cursor: pointer; color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+<h1>Stage 2 最終結果：八個組合</h1>
+<p class="sub">2026-12-15 18:06 EST。4B = Qwen3-4B，30B = Qwen3-Coder-30B（FP8）。<code>tool</code> = 不給檢索結果、模型自己用工具找程式碼的基準做法；<code>bm25</code>、<code>semantic</code>、<code>codescout</code> = 三種檢索方法；<code>oracle</code>、<code>oracle-loc</code> = 直接用標準答案組出來的參考條件。題目是同一批 50 題。英文版的表格和重算指令在 <code>reports/stage2/</code>。</p>
+
+<div class="lead">
+<p><strong>結論三句話：</strong></p>
+<ul>
+<li><strong>換大模型有用：</strong>30B <code>tool</code> 解出 20 / 50（40.0%），4B <code>tool</code> 解出 7 / 50（14.0%）。同一批 50 題上差 26 個百分點（95% 區間 12–40，p = 0.002）。</li>
+<li><strong>給 4B 檢索結果沒有補回差距：</strong>五個 4B 條件的答對率在 10%–16% 之間，沒有任何一個和 4B <code>tool</code> 有顯著差異，連直接給標準答案的 <code>oracle</code> 也只有 16%。「補回多少差距」（Q2）每一個的區間都包含 0。</li>
+<li><strong>給 30B 檢索結果也沒有差別：</strong>30B <code>codescout</code> 在跑完的 48 題解出 19 題（39.6%），同樣 48 題上 30B <code>tool</code> 解出 20 題，p = 1.0。GPU 時間每題少約 5%（204.8 對 216.2 秒），但這個差距沒有統計上的把握。</li>
+</ul>
+<p><strong>30B <code>codescout</code> 只有 48 題</strong>：GCP 專案的帳單在 16:38 EST 被停用，第 49 題跑到一半中斷，第 50 題沒開始，GPU 工作在 17:32 EST 結束。缺的兩題 30B <code>tool</code> 都沒解出，所以就算補跑，30B <code>codescout</code> 只會落在 19–21 / 50，對上 <code>tool</code> 的 20 / 50，結論不會變。</p>
+</div>
+
+<h2>1. 主表</h2>
+<div class="scroll">
+<table>
+<tr><th>組合</th><th>誰跑的</th><th class="num">解出 / 題數</th><th class="num">答對率（95% 區間）</th><th class="num">檢索 GPU 秒/題</th><th class="num">解題 GPU 秒/題</th><th class="num">合計 GPU 秒/題</th><th class="num">GB·s/題</th><th class="num">每解出一題的 GPU 秒</th><th>成本前緣（GPU 秒 / GB·s）</th><th>結束狀態</th></tr>
+<tr><td>4B <code>tool</code></td><td>Victor</td><td class="num">7 / 50</td><td class="num">14.0%（7.0–26.2）</td><td class="num">0</td><td class="num">64.2</td><td class="num">64.2</td><td class="num">826</td><td class="num">458.3</td><td>是 / 是</td><td>正常 47、上下文上限 3</td></tr>
+<tr><td>4B <code>bm25</code></td><td>Victor</td><td class="num">6 / 50</td><td class="num">12.0%（5.6–23.8）</td><td class="num">0</td><td class="num">62.7</td><td class="num">62.7</td><td class="num">833</td><td class="num">522.6</td><td>是 / 否</td><td>正常 41、上下文上限 7、步數上限 2</td></tr>
+<tr><td>4B <code>codescout</code></td><td>Ting-Feng</td><td class="num">5 / 50</td><td class="num">10.0%（4.3–21.4）</td><td class="num">8.06</td><td class="num">51.5</td><td class="num">59.6</td><td class="num">601</td><td class="num">595.9</td><td>是 / 是</td><td>正常 49、上下文上限 1</td></tr>
+<tr><td>4B <code>semantic</code></td><td>Ting-Feng</td><td class="num">5 / 50</td><td class="num">10.0%（4.3–21.4）</td><td class="num">64.92</td><td class="num">57.6</td><td class="num">122.5</td><td class="num">756</td><td class="num">1,224.9</td><td>否 / 否</td><td>正常 43、上下文上限 5、步數上限 2</td></tr>
+<tr class="dim"><td>4B <code>oracle</code> <span class="chip wait">參考：用了標準答案</span></td><td>Ting-Feng</td><td class="num">8 / 50</td><td class="num">16.0%（8.3–28.5）</td><td class="num">0</td><td class="num">60.8</td><td class="num">60.8</td><td class="num">783</td><td class="num">380.2</td><td>不列入</td><td>正常 46、上下文上限 4</td></tr>
+<tr class="dim"><td>4B <code>oracle-loc</code> <span class="chip wait">參考：用了標準答案</span></td><td>Victor</td><td class="num">7 / 50</td><td class="num">14.0%（7.0–26.2）</td><td class="num">0</td><td class="num">93.2</td><td class="num">93.2</td><td class="num">1,170</td><td class="num">666.1</td><td>不列入</td><td>正常 44、上下文上限 1、步數上限 5</td></tr>
+<tr><td><strong>30B <code>tool</code></strong></td><td>Ting-Feng</td><td class="num"><strong>20 / 50</strong></td><td class="num"><strong>40.0%（27.6–53.8）</strong></td><td class="num">0</td><td class="num">223.3</td><td class="num">223.3</td><td class="num">7,550</td><td class="num">558.1</td><td>是 / 是</td><td>正常 39、上下文上限 11</td></tr>
+<tr><td><strong>30B <code>codescout</code></strong> <span class="chip run">48 題</span></td><td>Ting-Feng</td><td class="num"><strong>19 / 48</strong></td><td class="num"><strong>39.6%（27.0–53.7）</strong></td><td class="num">8.10</td><td class="num">196.7</td><td class="num">204.8</td><td class="num">6,585</td><td class="num">517.3</td><td>是 / 是</td><td>正常 39、上下文上限 9</td></tr>
+</table>
+</div>
+<p class="sub">GB·s = 模型佔用的 GPU 記憶體 × 解題 GPU 秒，用來表示大模型同時也佔比較多記憶體。「成本前緣」= 沒有別的組合同時比它便宜又至少一樣準。把每一列都限制在 30B <code>codescout</code> 有的那 48 題重算一次，前緣的「是 / 否」完全一樣（那時 30B <code>tool</code> 是 20 / 48 = 41.7%，216.2 GPU 秒/題）。30B <code>tool</code> 的 GB·s/題從先前報告的 7,521 改成 7,550，原因見第 5 節。</p>
+
+<h2>2. 同一批題目的逐題比較</h2>
+<p>30B 兩列互相比（48 題）：兩邊都解出 15 題，只有 <code>codescout</code> 解出 4 題，只有 <code>tool</code> 解出 5 題，都沒解出 24 題。差距 −2.1 個百分點（95% 區間 −14.6 到 10.4），p = 1.0。每解出一題的 GPU 秒差距 −1.5（區間 −266.6 到 266.1）。</p>
+<div class="scroll">
+<table>
+<tr><th>對上的 4B 條件</th><th class="num">30B <code>tool</code>（50 題）：只有 30B 解出 / 只有 4B 解出</th><th class="num">差距（95% 區間）</th><th class="num">p 值</th><th class="num">30B <code>codescout</code>（48 題）：只有 30B 解出 / 只有 4B 解出</th><th class="num">差距（95% 區間）</th><th class="num">p 值</th></tr>
+<tr><td>4B <code>tool</code></td><td class="num">15 / 2</td><td class="num">26.0（12.0–40.0）</td><td class="num">0.002</td><td class="num">13 / 1</td><td class="num">25.0（12.5–39.6）</td><td class="num">0.002</td></tr>
+<tr><td>4B <code>bm25</code></td><td class="num">15 / 1</td><td class="num">28.0（14.0–42.0）</td><td class="num">0.0005</td><td class="num">14 / 1</td><td class="num">27.1（12.5–41.7）</td><td class="num">0.001</td></tr>
+<tr><td>4B <code>codescout</code></td><td class="num">16 / 1</td><td class="num">30.0（16.0–44.0）</td><td class="num">0.0003</td><td class="num">15 / 1</td><td class="num">29.2（14.6–43.8）</td><td class="num">0.0005</td></tr>
+<tr><td>4B <code>semantic</code></td><td class="num">16 / 1</td><td class="num">30.0（16.0–44.0）</td><td class="num">0.0003</td><td class="num">15 / 1</td><td class="num">29.2（16.7–43.8）</td><td class="num">0.0005</td></tr>
+<tr class="dim"><td>4B <code>oracle</code>（用了標準答案）</td><td class="num">13 / 1</td><td class="num">24.0（12.0–38.0）</td><td class="num">0.002</td><td class="num">12 / 1</td><td class="num">22.9（10.4–37.5）</td><td class="num">0.003</td></tr>
+<tr class="dim"><td>4B <code>oracle-loc</code>（用了標準答案）</td><td class="num">14 / 1</td><td class="num">26.0（14.0–40.0）</td><td class="num">0.001</td><td class="num">13 / 1</td><td class="num">25.0（12.5–39.6）</td><td class="num">0.002</td></tr>
+</table>
+</div>
+<p class="sub">差距單位是百分點。區間：對題目重抽樣 10,000 次（成對）。p 值：只看「一邊解出、另一邊沒解出」的題目，做精確的 McNemar 檢定。這張表是用 <code>runs/stage2-audit/paired_compare.py</code> 另外算的，不在正式出表程式裡；30B 兩列互比的那一行和正式的 <code>reports/stage2/summary-30b.md</code> 一致。</p>
+<p>4B 各條件對 4B <code>tool</code>（50 題）：<code>bm25</code> 多解 1 題少解 2 題、<code>codescout</code> 1 對 3、<code>semantic</code> 2 對 4、<code>oracle</code> 4 對 3、<code>oracle-loc</code> 3 對 3，p 值全部在 0.6 以上。</p>
+
+<h2>3. 檢索補回多少差距（Q2）</h2>
+<p>算法：（4B 這個條件的答對率 − 4B <code>tool</code>）÷（30B <code>tool</code> − 4B <code>tool</code>）。1 表示完全補回，0 表示沒有幫助，負數表示比不給還差。</p>
+<div class="scroll">
+<table>
+<tr><th>4B 條件</th><th class="num">答對率</th><th class="num">4B <code>tool</code></th><th class="num">30B <code>tool</code></th><th class="num">補回的比例（95% 區間）</th></tr>
+<tr><td><code>bm25</code></td><td class="num">12.0%</td><td class="num">14.0%</td><td class="num">40.0%</td><td class="num">−0.08（−0.57 到 0.17）</td></tr>
+<tr><td><code>codescout</code></td><td class="num">10.0%</td><td class="num">14.0%</td><td class="num">40.0%</td><td class="num">−0.15（−0.80 到 0.11）</td></tr>
+<tr><td><code>semantic</code></td><td class="num">10.0%</td><td class="num">14.0%</td><td class="num">40.0%</td><td class="num">−0.15（−0.91 到 0.18）</td></tr>
+<tr class="dim"><td><code>oracle</code>（用了標準答案）</td><td class="num">16.0%</td><td class="num">14.0%</td><td class="num">40.0%</td><td class="num">0.08（−0.50 到 0.42）</td></tr>
+<tr class="dim"><td><code>oracle-loc</code>（用了標準答案）</td><td class="num">14.0%</td><td class="num">14.0%</td><td class="num">40.0%</td><td class="num">0.00（−0.60 到 0.33）</td></tr>
+</table>
+</div>
+<p class="sub">每個區間都包含 0，上限最高 0.42：在 50 題的規模下，資料排除了「檢索補回一半以上差距」，但分不出「沒幫助」和「有一點幫助」。</p>
+
+<h2>4. 成本對答對率</h2>
+<div class="fig">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 520" font-family="Helvetica, Arial, sans-serif" font-size="13" role="img">
+<title>Resolve rate against GPU-seconds per task</title>
+<rect width="860" height="520" fill="#ffffff"/>
+<text x="64" y="24" font-size="16" font-weight="bold" fill="#191919">Resolve rate against GPU cost per task</text>
+<text x="64" y="42" fill="#666666">Stage 2, run counts differ between points; bars are 95% Wilson intervals</text>
+<line x1="64" y1="462.0" x2="610" y2="462.0" stroke="#c2c2c2"/>
+<text x="56" y="466.0" text-anchor="end" fill="#666666">0%</text>
+<line x1="64" y1="399.0" x2="610" y2="399.0" stroke="#e7e7e7"/>
+<text x="56" y="403.0" text-anchor="end" fill="#666666">10%</text>
+<line x1="64" y1="336.0" x2="610" y2="336.0" stroke="#e7e7e7"/>
+<text x="56" y="340.0" text-anchor="end" fill="#666666">20%</text>
+<line x1="64" y1="273.0" x2="610" y2="273.0" stroke="#e7e7e7"/>
+<text x="56" y="277.0" text-anchor="end" fill="#666666">30%</text>
+<line x1="64" y1="210.0" x2="610" y2="210.0" stroke="#e7e7e7"/>
+<text x="56" y="214.0" text-anchor="end" fill="#666666">40%</text>
+<line x1="64" y1="147.0" x2="610" y2="147.0" stroke="#e7e7e7"/>
+<text x="56" y="151.0" text-anchor="end" fill="#666666">50%</text>
+<line x1="64" y1="84.0" x2="610" y2="84.0" stroke="#e7e7e7"/>
+<text x="56" y="88.0" text-anchor="end" fill="#666666">60%</text>
+<line x1="108.1" y1="462" x2="108.1" y2="467" stroke="#c2c2c2"/>
+<text x="108.1" y="482" text-anchor="middle" fill="#666666">50</text>
+<line x1="200.2" y1="462" x2="200.2" y2="467" stroke="#c2c2c2"/>
+<text x="200.2" y="482" text-anchor="middle" fill="#666666">70</text>
+<line x1="297.9" y1="462" x2="297.9" y2="467" stroke="#c2c2c2"/>
+<text x="297.9" y="482" text-anchor="middle" fill="#666666">100</text>
+<line x1="487.7" y1="462" x2="487.7" y2="467" stroke="#c2c2c2"/>
+<text x="487.7" y="482" text-anchor="middle" fill="#666666">200</text>
+<line x1="598.8" y1="462" x2="598.8" y2="467" stroke="#c2c2c2"/>
+<text x="598.8" y="482" text-anchor="middle" fill="#666666">300</text>
+<text x="337" y="508" text-anchor="middle" fill="#666666">GPU-seconds per task: solver plus retrieval (log scale)</text>
+<text x="18" y="68" fill="#666666">Resolve rate</text>
+<polyline points="156.1,399.0 170.1,386.4 176.4,373.8 494.2,212.6 517.9,210.0" fill="none" stroke="#666666" stroke-width="1.5" opacity="0.55"/>
+<line x1="176.4" y1="418.2" x2="176.4" y2="297.0" stroke="#257de0" stroke-width="1.5" opacity="0.45"/>
+<line x1="170.1" y1="426.6" x2="170.1" y2="312.0" stroke="#257de0" stroke-width="1.5" opacity="0.45"/>
+<line x1="156.1" y1="434.6" x2="156.1" y2="327.4" stroke="#257de0" stroke-width="1.5" opacity="0.45"/>
+<line x1="161.8" y1="409.5" x2="161.8" y2="282.4" stroke="#8a8a8a" stroke-width="1.5" opacity="0.45"/>
+<line x1="278.8" y1="418.2" x2="278.8" y2="297.0" stroke="#8a8a8a" stroke-width="1.5" opacity="0.45"/>
+<line x1="353.5" y1="434.6" x2="353.5" y2="327.4" stroke="#257de0" stroke-width="1.5" opacity="0.45"/>
+<line x1="517.9" y1="288.1" x2="517.9" y2="122.9" stroke="#f47230" stroke-width="1.5" opacity="0.45"/>
+<line x1="494.2" y1="291.8" x2="494.2" y2="123.8" stroke="#f47230" stroke-width="1.5" opacity="0.45"/>
+<circle cx="176.4" cy="373.8" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>4B tool (n=50): 14.0% resolved, 64.2 GPU-s per task</title></circle>
+<circle cx="170.1" cy="386.4" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>4B bm25 (n=50): 12.0% resolved, 62.7 GPU-s per task</title></circle>
+<circle cx="156.1" cy="399.0" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>4B codescout (n=50): 10.0% resolved, 59.6 GPU-s per task</title></circle>
+<path d="M161.8,354.7 L168.3,361.2 L161.8,367.7 L155.3,361.2 Z" fill="#8a8a8a" stroke="#ffffff" stroke-width="2"><title>4B oracle (n=50): 16.0% resolved, 60.8 GPU-s per task</title></path>
+<path d="M278.8,367.3 L285.3,373.8 L278.8,380.3 L272.3,373.8 Z" fill="#8a8a8a" stroke="#ffffff" stroke-width="2"><title>4B oracle-loc (n=50): 14.0% resolved, 93.2 GPU-s per task</title></path>
+<circle cx="353.5" cy="399.0" r="7" fill="#ffffff"/><circle cx="353.5" cy="399.0" r="4.5" fill="#ffffff" stroke="#257de0" stroke-width="2.5"><title>4B semantic (n=50): 10.0% resolved, 122.5 GPU-s per task</title></circle>
+<circle cx="517.9" cy="210.0" r="6" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>30B tool (n=50): 40.0% resolved, 223.3 GPU-s per task</title></circle>
+<circle cx="494.2" cy="212.6" r="6" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>30B codescout (n=48): 39.6% resolved, 204.8 GPU-s per task</title></circle>
+<text x="530.9" y="214.0" fill="#191919" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">30B tool (n=50)</text>
+<line x1="499.2" y1="217.6" x2="505.2" y2="227.6" stroke="#c2c2c2"/>
+<text x="507.2" y="233.6" fill="#191919" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">30B codescout (n=48)</text>
+<line x1="166.8" y1="356.2" x2="172.8" y2="342.2" stroke="#c2c2c2"/>
+<text x="174.8" y="348.2" fill="#191919" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">4B oracle (n=50)</text>
+<line x1="181.4" y1="378.8" x2="187.4" y2="405.8" stroke="#c2c2c2"/>
+<text x="189.4" y="411.8" fill="#191919" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">4B tool (n=50)</text>
+<text x="291.8" y="377.8" fill="#191919" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">4B oracle-loc (n=50)</text>
+<line x1="175.1" y1="391.4" x2="181.1" y2="435.4" stroke="#c2c2c2"/>
+<text x="183.1" y="441.4" fill="#191919" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">4B bm25 (n=50)</text>
+<line x1="161.1" y1="404.0" x2="167.1" y2="465.0" stroke="#c2c2c2"/>
+<text x="169.1" y="471.0" fill="#191919" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">4B codescout (n=50)</text>
+<text x="366.5" y="403.0" fill="#191919" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">4B semantic (n=50)</text>
+<circle cx="654.0" cy="90.0" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"></circle>
+<text x="668" y="94" font-size="12" fill="#666666">4B solver</text>
+<circle cx="654.0" cy="109.0" r="6" fill="#f47230" stroke="#ffffff" stroke-width="2"></circle>
+<text x="668" y="113" font-size="12" fill="#666666">30B solver</text>
+<circle cx="654.0" cy="128.0" r="6" fill="#666666" stroke="#ffffff" stroke-width="2"></circle>
+<text x="668" y="132" font-size="12" fill="#666666">filled: on the frontier</text>
+<circle cx="654.0" cy="147.0" r="7" fill="#ffffff"/><circle cx="654.0" cy="147.0" r="4.5" fill="#ffffff" stroke="#666666" stroke-width="2.5"></circle>
+<text x="668" y="151" font-size="12" fill="#666666">ring: another point is cheaper</text>
+<text x="668" y="170" font-size="12" fill="#666666">and at least as successful</text>
+<path d="M654.0,178.5 L660.5,185.0 L654.0,191.5 L647.5,185.0 Z" fill="#8a8a8a" stroke="#ffffff" stroke-width="2"></path>
+<text x="668" y="189" font-size="12" fill="#666666">prompt built from the gold</text>
+<text x="668" y="208" font-size="12" fill="#666666">answer (reference only)</text>
+</svg>
+</div>
+<p class="sub">橫軸是每題的 GPU 秒（解題加檢索，對數刻度），縱軸是答對率，直線是 95% 區間。實心點在成本前緣上，空心點（4B <code>semantic</code>）被別的組合同時在成本和答對率上勝過，菱形是用了標準答案的參考條件。圖檔：<code>reports/stage2/frontier.svg</code>。</p>
+
+<h2>5. 這些數字我怎麼確認的</h2>
+<ul>
+<li><strong>資料完整搬回本機：</strong>帳單恢復後我把 VM 上整個結果資料夾複製回來，逐檔比對 SHA-256，6,939 個檔案內容全部相同，沒複製到的 19 個都是 macOS 留下的 <code>._*</code> 附屬檔。確認之後才關掉 VM（開機 3 分鐘）。</li>
+<li><strong>補齊 6 筆用量紀錄：</strong><code>django__django-12143</code>、<code>-13513</code>、<code>-15569</code> 這三題在兩個 30B 條件下，OpenHands 都沒存到 token 用量。我用專案裡的 <code>rerecord.py</code> 從對話存檔重建，重建出來的 token 總數和伺服器自己的計數一致。改變的只有 token、步數、記憶體、工具時間；解出與否、GPU 秒、結束狀態都沒變。30B <code>tool</code> 的 GB·s/題因此從 7,521 變成 7,550。</li>
+<li><strong>原始檔稽核（98 次 30B 執行）：</strong>同一個模型和版本（Qwen3-Coder-30B FP8、65,536 上下文、vLLM 0.10.2）、同一組解題設定、每一題的提示詞都能從 Stage 1 的檢索結果加上題目原文重建出完全相同的內容、所有執行的結束碼都是 0、沒有任何兩次執行時間重疊。11 次 astropy 和 sphinx 的執行「評分用的 patch 和模型產生的 patch 不同」，逐檔檢查後只是評分程式去掉了映像檔自帶的 <code>setup.py</code>、<code>tox.ini</code>、<code>pyproject.toml</code>，和 4B 稽核時看到的行為一樣。</li>
+<li><strong>可重現：</strong>只從兩個結果壓縮檔（我的和 Victor 的）解開重算，得到的表格和圖與本機整合資料夾算出來的逐位元組相同。我的壓縮檔裡有 248 次執行，沒有任何像金鑰的字串。</li>
+<li><strong>獨立驗證與讀者檢查：</strong>一個沒看過這段對話的驗證程序用它自己寫的程式，只讀原始結果檔重算，30B 的解出題數、逐題比較、GPU 秒、信賴區間、p 值全部和表格一致；它故意把一題的結果改掉，出表程式會報錯或產生不同的表（檢查確實抓得到錯）；相關測試 32 個通過。另外請了一個扮演隊友的讀者照著 <code>reports/stage2/README.md</code> 做一遍，依它卡住的地方補了：八個組合的定義、單位說明、重算需要的輸入檔全部放進 repo。修完後照 README 的指令重跑，表格和圖沒有任何變動。</li>
+</ul>
+<p><strong>還沒查的：</strong>Victor 那三個條件裡 56 次「沒有評分報告」的執行是不是都是空 patch（他的壓縮檔沒有原始輸出；我這邊同類的 53 次逐一查過，都是模型沒有改任何程式碼）；30B 回覆被 4,096 輸出上限截斷的次數；用標準答案 patch 走一次評分程式；Victor 那邊伺服器端的設定紀錄（他的壓縮檔裡沒有）。</p>
+
+<h2>6. 投影片和報告可以怎麼寫</h2>
+<ul>
+<li><strong>可以說：</strong>在這 50 題上，換成 30B 讓答對率從 14% 到 40%；沒有任何檢索方法讓 4B 明顯變好，給標準答案也一樣；對 30B，CodeScout 的檢索結果不改變答對率。</li>
+<li><strong>可以補充：</strong>我們的設定和 CodeScout 論文公布的數字對得上：4B <code>tool</code> 14.0%（論文 13.4%）、30B <code>tool</code> 40.0%（論文 45.2%，在我們的區間 27.6–53.8 內）、4B <code>oracle-loc</code> 14.0%（論文 19.6%，在區間 7.0–26.2 內）。另外 4B 常常什麼都沒改就結束：300 次 4B 執行裡有 109 次沒有可評分的修改（<code>semantic</code> 25、<code>bm25</code> 26、<code>oracle</code> 16、<code>tool</code> 15、<code>oracle-loc</code> 15、<code>codescout</code> 12），30B 的 98 次則每一次都有。</li>
+<li><strong>要加註：</strong>30B <code>codescout</code> 是 48 題；<code>oracle</code> 兩列用了標準答案，只當參考；4B 條件之間 1–3 題的差距在重跑誤差之內（同一條件同樣 9 題，兩台機器各解出 1 題和 3 題）。</li>
+<li><strong>不能說：</strong>「CodeScout 讓 30B 比較省」（每解出一題的成本差距區間是 −267 到 266 秒）；「<code>bm25</code> 比 <code>codescout</code> 好」或任何 4B 條件之間的排名；「檢索有害」（負的補回比例區間都包含 0）。</li>
+</ul>
+<details>
+<summary>Stage 1 檢索品質和 Stage 2 解出與否的關係（次要問題）</summary>
+<div class="scroll">
+<table>
+<tr><th>4B 條件</th><th class="num">解出</th><th class="num">行召回率：解出的題</th><th class="num">行召回率：沒解出的題</th><th class="num">相關 r（行）</th><th class="num">p</th><th class="num">相關 r（檔案）</th><th class="num">p</th></tr>
+<tr><td><code>bm25</code></td><td class="num">6</td><td class="num">0.347</td><td class="num">0.209</td><td class="num">0.16</td><td class="num">0.270</td><td class="num">0.01</td><td class="num">0.982</td></tr>
+<tr><td><code>codescout</code></td><td class="num">5</td><td class="num">0.319</td><td class="num">0.172</td><td class="num">0.18</td><td class="num">0.201</td><td class="num">0.31</td><td class="num">0.028</td></tr>
+<tr><td><code>semantic</code></td><td class="num">5</td><td class="num">0.672</td><td class="num">0.425</td><td class="num">0.21</td><td class="num">0.143</td><td class="num">−0.01</td><td class="num">0.969</td></tr>
+<tr><td>四個條件合併（200）</td><td class="num">24</td><td class="num">0.626</td><td class="num">0.443</td><td class="num">0.14</td><td class="num">0.044</td><td class="num">0.11</td><td class="num">0.133</td></tr>
+</table>
+</div>
+<p class="sub">解出的題目平均召回率都比較高，但單一條件只有 5–6 題解出，相關都很弱；合併那一列把同一題算了四次，p 值偏樂觀。</p>
+</details>
+
+<h2>7. 接下來，以及需要你決定的</h2>
+<ul>
+<li><strong>推送：</strong>分支 <code>stage2-grid-cpu2</code> 有幾個本機 commit 還沒推（最終表格、結果壓縮檔、重算用的輸入檔、進度紀錄；也把 main 上 Victor 已合併的結果檔併了進來）。推送需要你說好。</li>
+<li><strong>缺的兩題要不要補：</strong>我的建議是不補。補了結果只會在 19–21 / 50 之間，而且現在只能借 Victor 的 30B 伺服器（到 21:29 EST）。</li>
+<li><strong>帳單：</strong>專案目前掛在另一個帳單帳戶（結尾 <code>F47905</code>，你的登入看不到），不是你新兌換的那一個。Siri 在你新帳戶上的「Billing Account User」權限還在，用不到的話可以在主控台移除。</li>
+<li><strong>收尾：</strong>刪除 <code>cvc-dev-cpu-2</code> 和臨時通道金鑰，要等你確認實驗全部結束才做。VM 現在是關機狀態，只收磁碟費。</li>
+</ul>
+</main>
+</body>
+</html>
