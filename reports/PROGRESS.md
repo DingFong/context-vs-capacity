@@ -63,6 +63,9 @@ Task numbers were shifted by +1 on 2026-10-19 so that task Tn is issue #n. Commi
 - T5 cf10ea1 — uv run pytest → 31 passed
 - T6 step 1 8feea08 — uv run pytest → 34 passed, 2 deselected in 0.31s; G1 run pending (GCP)
 - review fixes b9a5ef4 — uv run pytest → 45 passed; -m network → 2 passed
+- T6 8352fd6 — uv run --frozen pytest → 63 passed, 3 deselected, 5 xfailed; official SWE-bench 4.1.0 completed sympy__sympy-15875 as unresolved (G1 PASS, 65,536-token L4 deviation per 0006); trajectory fixture and report retained; push/issue closure pending approval.
+- T12 90a3728 — uv run --frozen pytest → 90 passed, 3 deselected, 5 xfailed; native trajectory reads and per-solver unbudgeted tool scoring implemented; G1 fixture yielded complexes.py:1–480 (corrected by the 2026-11-19 revision below); policy 0007; push/issue closure pending approval.
+- T12 revision (review on #24) — — uv run --group bm25 pytest --ignore=tests/methods/test_semantic.py → 127 passed, 4 skipped; no search hits, terminal head/tail and clipped-view tail mapping, G1 fixture = complexes.py 1–243 + 946–1181 (checked against b506169); scoring in cvc.tool_scoring + scripts/score_tool.py
 - T9 7ddd34a — envs/repomap/bin/python -m pytest -p no:cacheprovider tests/methods/test_repomap.py → 10 passed; full suite → 56 passed; CLI smoke psf__requests-1142 → valid output (quality evaluation pending).
 - T9 determinism fix bcf9560 — envs/repomap/bin/python -m pytest -p no:cacheprovider tests/methods/test_repomap.py → 13 passed; full suite green; CLI on psf__requests-1142 launched with PYTHONHASHSEED 1, 2, random and unset → identical spans (previously differed run to run).
 - T11 070940f — uv run pytest --ignore=tests/methods/test_semantic.py → 66 passed (test_semantic.py needs the semantic group); Insomnia full pool: bm25/repomap job 13837381, codescout 13839210+13839264, semantic (Siri's ranked file) 13854282 → 313 tasks each, n_tokens <= 8192, codescout matches decision 0010 (58.7 / 26.0)

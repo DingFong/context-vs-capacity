@@ -9,6 +9,8 @@ Codex reads this file directly; Claude Code reads it through `CLAUDE.md`. Humans
   - 0003 OpenHands harness with 3-day timebox; baseline = `tool`; BM25 Stage-1 only
   - 0004 Timed runs on one A100 80GB; Insomnia for dev/Stage 1; midpoint = plan B (midpoint scope superseded by 0011; A100 80GB superseded by 0014)
   - 0005 Environment setup shared: everyone does T1; G1 is a joint session (Byeolah drives)
+  - 0006 G1 L4 dev pilot: 65,536-token context, one sequence; 128K target and G2 unchanged
+  - 0007 Tool trajectory accounting: code lines the model saw (no search hits; head/tail of long output; clipped views remapped), deduplicated and unbudgeted per solver; `scripts/score_tool.py`
   - 0008 T13 (cost accounting) moves from Byeolah to Victor
   - 0009 CodeScout names: globals count; a missing/wrong class resolves to the one definition of that name in the file (`--strict-names` for the sensitivity check)
   - 0010 CodeScout's empty tasks score 0 in the Stage 1 mean over all 313; answered-only mean reported alongside

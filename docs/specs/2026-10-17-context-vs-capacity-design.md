@@ -203,6 +203,22 @@ Stage 1 does not depend on these gates and can start on Insomnia immediately.
    - The reproduction and the 8K-bundle experiment have different inputs. They are now separate evaluations, E1 and E2.
    - 50 tasks is a small sample. N ≥ 50 is now set by G3, with paired tests and intervals, and no overclaiming.
 
+G1 development deviation (2026-11-05, decision 0006): on the L4, the 128K
+BF16-KV startup required 18.00 GiB of KV cache versus 10.85 GiB available.
+The connectivity/harness pilot uses a 65,536-token cap and one sequence. This
+is not a comparative measurement or a validation of 128K; the A100 and G2
+requirements remain unchanged.
+
+T12 measurement policy (2026-11-05, revised 2026-11-19, decision 0007): tool
+context counts the code lines the model saw in successful file-editor views and
+supported terminal reads, deduplicated without a token cap. Search hits are
+metadata and do not count. For long terminal output, only the head and tail the
+model was shown count; output truncated by tmux is skipped. The tail of a
+clipped file-editor view is mapped to its real line numbers. Reporting re-reads
+base-commit text and keeps solvers separate, explicitly labeled unbudgeted.
+Unsupported and clipped plain commands are conservatively omitted; see the
+decision for limitations.
+
 ## 8. Left to the builder
 
 - Qwen3-Embedding size and the chunking strategy for semantic retrieval
