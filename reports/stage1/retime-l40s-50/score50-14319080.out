@@ -1,0 +1,7 @@
+job 14319080 node ins094 start 2026-12-08 20:52:16 git efa29f3
+extracted Stage 1 rows: 50
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+semantic50.l40s.ranked.jsonl: scored -> /insomnia001/depts/edu/users/xd2179/semantic-rerun/scores/semantic50.l40s.scores.jsonl
+semantic50_a6000stage1.ranked.jsonl: scored -> /insomnia001/depts/edu/users/xd2179/semantic-rerun/scores/semantic50_a6000stage1.scores.jsonl
+summary -> /insomnia001/depts/edu/users/xd2179/semantic-rerun/summary_semantic50.csv
+exit 0 end 2026-12-08 21:03:19
