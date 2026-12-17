@@ -61,6 +61,20 @@ uv run python -m benchmarks.agentic_code_search.run_infer \
 - Paper check (file-level F1, the fork's `eval_infer.py` method, gold files from `OpenHands/SWE-bench_Verified-locagent`): **ours 68.65** vs published 69.24 on our 313 tasks; published 68.52 on all 500 = paper.
 - Converted to spans (`reports/stage1/codescout.ranked.jsonl`, committed for the T11 runner; decision 0009): 311 spans; 38 tasks get none (9 no answer, 24 name code that is not there, 5 ambiguous name). They score 0 in Stage 1 (decision 0010). `--strict-names` (`reports/stage1/codescout.strict.ranked.jsonl`): 269 spans, 69 tasks with none.
 
+## Re-timing on an Insomnia L40S (decision 0017, H7)
+Files in [`infra/insomnia/codescout-retime-l40s-50/`](insomnia/codescout-retime-l40s-50/). The job serves CodeScout-4B with vLLM on one L40S (the Stage 1 flags above, bound to loopback) and runs the agent on the same node, so no GCP VM and no tunnel are involved.
+```bash
+bash infra/insomnia/codescout-retime-l40s-50/setup.sh        # once, on a login node (needs internet)
+sbatch --export=ALL,N_TASKS=3,RUN=smoke infra/insomnia/codescout-retime-l40s-50/cs50.sbatch   # check
+sbatch infra/insomnia/codescout-retime-l40s-50/cs50.sbatch   # the 50 Stage 2 tasks; resubmit to continue
+```
+- **One task at a time.** `run_codescout_timed.py` starts the fork's runner once per task with one worker and reads vLLM's `/metrics` before and after. `gpu_s` is the change in the request-time sum (the Stage 2 rule in `cvc.cost`); `latency_s` is the task's `wall_time_seconds`, as in Stage 1. Cloning the repo, Python start-up and dataset loading are outside both. Server start-up and two warm-up requests are timed apart from the tasks.
+- **Unusable tasks are set aside, not scored.** A task goes to `failures.jsonl` when the fork reports an error, the conversation lost the server, or `gpu_s` is not within (0, wall time]. The job exits non-zero until all tasks are in `timing.jsonl`.
+- **A task that runs out of context is not a failure.** When the model fills its 40,960 tokens, the conversation ends without an answer. That is the model's own outcome, so the task is timed and kept as an empty answer (`context_overflow` in `timing.jsonl`), as in Stage 1 (decision 0010). Re-running it until it answers would keep only the lucky samples.
+- **Exactly 4 CPUs (decision 0017).** `burst` allows 6,400 MB per CPU, so asking for more than 25,600 MB (25G) with 4 CPUs makes Slurm add CPUs (32G gave 6). The job asks for 16G and stops unless `nproc` is 4; one run peaked at 4.3 GiB.
+- **Convert** as above, with `--timing-file <out>/timing.jsonl` in place of `--timing-batch`. The conversion stops if a task has no measurement.
+- **The model's shell commands run on the compute node as the submitting user** (the fork's `--runtime local`, the same as on the throwaway VM above). Clones go to `/tmp/cs_testbed_<job>` and are removed when the job ends.
+
 ## Guarding long runs
 On a GCP VM, run [`infra/watchdog.sh`](watchdog.sh) in its own tmux session next to the run. It powers the machine off, so not on Insomnia or a laptop. It stops the run and schedules a shutdown (+30 min, `sudo shutdown -c` cancels) when the run finishes, makes no progress for 20 min, or passes 4 h. Do not rely on polling from a laptop: Columbia's gcloud login expires after about an hour.
 ```bash

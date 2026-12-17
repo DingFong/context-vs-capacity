@@ -52,6 +52,15 @@ uv run python scripts/run_stage2.py prepare \
 ```
 This writes `instances.txt`, `<condition>.prompts.jsonl`, `llm_4b_l40s.json`, and `llm_30b_fp8_l40s.json` (both with `max_output_tokens: 4096`).
 
+`runs/stage1/gt_locations.jsonl` keeps only `instance_id` and `file_changes` from the 500 rows of `OpenHands/SWE-bench_Verified-locagent`. Build it from the Hugging Face cache, then add `--limit 5` to the `oracle-loc` command above for Checkpoint 1:
+```bash
+uv run python -c 'import json; from datasets import load_dataset
+with open("runs/stage1/gt_locations.jsonl", "w") as f:
+    for r in load_dataset("OpenHands/SWE-bench_Verified-locagent", split="test", revision="ffa2f8bf98d03bc317695ad31594cd080d503a76"):
+        f.write(json.dumps({"instance_id": r["instance_id"], "file_changes": r["file_changes"]}) + "\n")'
+```
+Expected SHA-256 values are `ae21d6f5d03a947e116bafbbb4c1b3f00d043822b114ec107fb7db454a28096f` for `gt_locations.jsonl` and `b20299daa6040816f68774f5ffc4a27b5a92ee7eb8f5827887b3a1e084282d08` for the five-task `oracle-loc.prompts.jsonl`. `astropy__astropy-13398` has `file_changes: null` in that dataset, the only one of the 500. The command therefore stops at that task until the team decides how to handle it. The first 43 tasks are unaffected.
+
 ---
 
 ## 3. Run one task with W1 `/metrics` capture + W4 infra check

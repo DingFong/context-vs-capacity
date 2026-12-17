@@ -1,0 +1,22 @@
+{
+ "model": "OpenHands/CodeScout-4B",
+ "max_model_len": 40960,
+ "seed": 0,
+ "tool_call_parser": "hermes",
+ "decoding": {
+  "model": "openai/OpenHands/CodeScout-4B",
+  "base_url": "http://127.0.0.1:28575/v1",
+  "api_key": "EMPTY",
+  "temperature": 0.7,
+  "top_p": 0.8,
+  "top_k": 20
+ },
+ "workers": 1,
+ "gpu": "NVIDIA L40S, 46068 MiB, 550.54.14",
+ "node": "ins039",
+ "job": "14398575",
+ "cpus_per_task": "4",
+ "server_ready_s": 106.57,
+ "fork_commit": "7cf83b841010d1cc939745a155dc53d99ff8bf22",
+ "repo_commit": "9232d755beaa6f77e12a9150352f1a326e42386f"
+}

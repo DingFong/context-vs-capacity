@@ -173,7 +173,22 @@ def _batch_gpu_seconds(rows: list[dict], out: Locations, timing_batch: int | Non
             out[iid]["gpu_s"] = rate if timing_batch is None else rates[timing_batch]
 
 
-def load_locations(path: Path, timing_batch: int | None = None) -> Locations:
+def _measured_gpu_seconds(timing_file: Path, out: Locations) -> None:
+    """Overwrite gpu_s with each task's own measurement (JSONL rows of `instance_id`, `gpu_s`).
+
+    For runs at one task at a time where vLLM's `/metrics` was read before and after each task
+    (decision 0017). Every task must have a measurement with 0 < gpu_s <= its wall time."""
+    measured = {r["instance_id"]: float(r["gpu_s"])
+                for r in map(json.loads, filter(str.strip, timing_file.read_text().splitlines()))}
+    if missing := sorted(set(out) - set(measured)):
+        raise ValueError(f"no GPU-seconds measurement for: {', '.join(missing)}")
+    for iid, found in out.items():
+        if not 0 < measured[iid] <= found["latency_s"]:
+            raise ValueError(f"{iid}: gpu_s {measured[iid]} is not within (0, wall time {found['latency_s']}]")
+        found["gpu_s"] = measured[iid]
+
+
+def load_locations(path: Path, timing_batch: int | None = None, timing_file: Path | None = None) -> Locations:
     """Read CodeScout answers from the fork's output.jsonl or the published rollouts .parquet."""
     if path.suffix == ".parquet":
         import pyarrow.parquet as pq
@@ -181,7 +196,10 @@ def load_locations(path: Path, timing_batch: int | None = None) -> Locations:
         return {row["instance_id"]: _from_rollout(row) for row in pq.read_table(path).to_pylist()}
     rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
     out = {row["instance_id"]: _from_fork_output(row) for row in rows}
-    _batch_gpu_seconds(rows, out, timing_batch)
+    if timing_file is not None:
+        _measured_gpu_seconds(timing_file, out)
+    else:
+        _batch_gpu_seconds(rows, out, timing_batch)
     return out
 
 
@@ -202,8 +220,10 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--locations", type=Path, required=True)
     ap.add_argument("--strict-names", action="store_true", help="no class-less method lookup (decision 0009)")
     ap.add_argument("--timing-batch", type=int, help="give every task this batch's gpu_s (0 = earliest)")
+    ap.add_argument("--timing-file", type=Path, help="JSONL of instance_id and measured gpu_s per task")
     args, rest = ap.parse_known_args(argv)
-    run_method(make_retrieve(load_locations(args.locations, args.timing_batch), args.strict_names), rest)
+    locations = load_locations(args.locations, args.timing_batch, args.timing_file)
+    run_method(make_retrieve(locations, args.strict_names), rest)
 
 
 if __name__ == "__main__":
