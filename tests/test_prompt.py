@@ -122,3 +122,27 @@ def test_load_bundles_by_id_rejects_duplicates(tmp_path: Path) -> None:
     dup_path.write_text(f"{line}\n{line}\n")
     with pytest.raises(ValueError, match="duplicate instance_id"):
         load_bundles_by_id(dup_path)
+
+
+@pytest.mark.parametrize("bundle", [_bundle("bm25"), _bundle("oracle", spans=[])])
+def test_oracle_requires_a_nonempty_gold_bundle(bundle):
+    issue = _issue(1)
+    with pytest.raises(ValueError, match="oracle"):
+        build_prompt_rows([issue], {issue.instance_id: bundle}, condition="oracle")
+
+
+def test_non_tool_condition_requires_bundles_and_respects_budget() -> None:
+    issue = _issue(1)
+    with pytest.raises(ValueError, match="requires bundles_by_id"):
+        build_prompt_rows([issue], None, condition="semantic")
+
+    over_budget = Bundle(
+        instance_id=issue.instance_id,
+        method="semantic",
+        spans=[Span("sympy/core/add.py", 1, 2, "x = 1\n")],
+        n_tokens=8193,
+        latency_s=1.0,
+        gpu_s=0.1,
+    )
+    with pytest.raises(ValueError, match="max 8192"):
+        build_prompt_rows([issue], {issue.instance_id: over_budget}, condition="semantic")

@@ -63,8 +63,11 @@ def build_prompt_rows(
     issues: Sequence[IssueInput],
     bundles_by_id: Mapping[str, Bundle] | None = None,
     condition: str = "tool",
+    max_budget: int = 8192,
 ) -> list[dict[str, object]]:
     """Build OpenHands/SWE-bench JSONL rows for `tool` or a Stage 1 bundle condition."""
+    if condition != "tool" and bundles_by_id is None:
+        raise ValueError(f"condition={condition!r} requires bundles_by_id")
     if bundles_by_id is not None:
         missing = [i.instance_id for i in issues if i.instance_id not in bundles_by_id]
         if missing:
@@ -73,6 +76,14 @@ def build_prompt_rows(
     rows: list[dict[str, object]] = []
     for issue in issues:
         bundle = bundles_by_id[issue.instance_id] if bundles_by_id is not None else None
+        if bundle is not None and bundle.method != condition:
+            raise ValueError(f"{issue.instance_id}: expected {condition} bundle, got {bundle.method}")
+        if bundle is not None and bundle.n_tokens > max_budget:
+            raise ValueError(
+                f"{issue.instance_id}: {condition} bundle has {bundle.n_tokens} tokens (max {max_budget})"
+            )
+        if condition == "oracle" and (bundle is None or not bundle.spans):
+            raise ValueError(f"{issue.instance_id}: oracle requires gold context")
         rows.append(
             {
                 "instance_id": issue.original_inst_id,

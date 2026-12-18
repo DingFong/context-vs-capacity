@@ -16,7 +16,7 @@ from cvc.cost import (
     vllm_metrics_delta,
     write_records,
 )
-from cvc.infra_check import classify_infra_failure
+from cvc.infra_check import classify_infra_failure, iter_error_texts
 from cvc.oracle_loc import load_gold_locations, write_oracle_loc_dataset
 from cvc.prompt import load_bundles_by_id, write_prompt_dataset
 from cvc.tasks import load_issues
@@ -65,7 +65,7 @@ def _default_serving_config(solver: str, max_output_tokens: int = DEFAULT_MAX_OU
     }
 
 
-def _extract_openhands_usage(row: Mapping[str, Any]) -> tuple[int, int, int, int]:
+def _extract_openhands_usage(row: Mapping[str, Any], *, infra_error: bool = False) -> tuple[int, int, int, int]:
     """Return `(in_tokens, out_tokens, longest_request_tokens, steps)` from OpenHands row."""
     metrics = row.get("metrics") if isinstance(row.get("metrics"), Mapping) else {}
     acc = metrics.get("accumulated_token_usage") if isinstance(metrics, Mapping) else None
@@ -83,10 +83,25 @@ def _extract_openhands_usage(row: Mapping[str, Any]) -> tuple[int, int, int, int
         if not in_tok and not out_tok:
             in_tok = sum(int(u.get("prompt_tokens", 0)) for u in usages if isinstance(u, Mapping))
             out_tok = sum(int(u.get("completion_tokens", 0)) for u in usages if isinstance(u, Mapping))
-    if longest == 0:
-        longest = in_tok + out_tok
-
     history = row.get("history") or []
+    if not longest:
+        for event in history:
+            if not isinstance(event, Mapping):
+                continue
+            if event.get("kind") != "ConversationStateUpdateEvent" or event.get("key") != "stats":
+                continue
+            val = event.get("value")
+            utm = val.get("usage_to_metrics") if isinstance(val, Mapping) else None
+            if not isinstance(utm, Mapping):
+                continue
+            for stats in utm.values():
+                if not isinstance(stats, Mapping):
+                    continue
+                usage = stats.get("accumulated_token_usage")
+                if isinstance(usage, Mapping):
+                    longest = max(longest, int(usage.get("per_turn_token") or 0))
+    if not longest and (in_tok or out_tok) and not infra_error:
+        raise ValueError(f"missing per-request token usage for {row.get('instance_id')}")
     steps = sum(1 for ev in history if isinstance(ev, Mapping) and "action" in ev)
     return in_tok, out_tok, longest, steps
 
@@ -122,6 +137,51 @@ def _cmd_prepare(args: argparse.Namespace) -> int:
     return 0
 
 
+def _read_scores(path: Path) -> dict[str, bool]:
+    """Read official SWE-bench aggregate or per-instance evaluation outcomes."""
+    report = json.loads(path.read_text())
+    if not isinstance(report, dict):
+        raise ValueError(f"expected an evaluation report object in {path}")
+    scores: dict[str, bool] = {}
+    if "resolved_ids" in report or "unresolved_ids" in report:
+        seen: set[str] = set()
+        for key, outcome in (
+            ("resolved_ids", True), ("unresolved_ids", False), ("empty_patch_ids", False),
+            ("error_ids", None), ("incomplete_ids", None),
+        ):
+            ids = report.get(key, [] if key not in ("resolved_ids", "unresolved_ids") else None)
+            if not isinstance(ids, list):
+                raise ValueError(f"expected a list of task IDs in {key}")
+            for inst_id in ids:
+                if not isinstance(inst_id, str) or inst_id in seen:
+                    raise ValueError(f"invalid or repeated task ID {inst_id!r} in {key}")
+                seen.add(inst_id)
+                if outcome is not None:
+                    scores[inst_id] = outcome
+        return scores
+    for inst_id, row in report.items():
+        if isinstance(row, dict) and "resolved" in row:
+            if row.get("error"):
+                continue
+            if not isinstance(row["resolved"], bool):
+                raise ValueError(f"expected a boolean resolved value for {inst_id}")
+            scores[inst_id] = row["resolved"]
+    return scores
+
+
+def _expected_statements(path: Path, condition: str) -> dict[str, str]:
+    statements: dict[str, str] = {}
+    for line in path.read_text().splitlines():
+        if not line.strip():
+            continue
+        row = json.loads(line)
+        inst_id = row["instance_id"]
+        if row["condition"] != condition or inst_id in statements:
+            raise ValueError(f"unexpected condition or duplicate prompt for {inst_id} in {path}")
+        statements[inst_id] = row["problem_statement"]
+    return statements
+
+
 def _cmd_record(args: argparse.Namespace) -> int:
     rows = [json.loads(line) for line in args.output.read_text().splitlines() if line.strip()]
     if not rows:
@@ -134,11 +194,8 @@ def _cmd_record(args: argparse.Namespace) -> int:
         parse_vllm_metrics(args.metrics_after.read_text()) if args.metrics_after else None
     )
 
-    report_by_id: dict[str, Mapping[str, Any]] = {}
-    if args.report:
-        raw_rep = json.loads(args.report.read_text())
-        if isinstance(raw_rep, Mapping):
-            report_by_id = {k: v for k, v in raw_rep.items() if isinstance(v, Mapping)}
+    statements = _expected_statements(args.prompts, args.condition) if args.prompts else None
+    scores = _read_scores(args.report) if args.report else None
 
     bundles_by_id = load_bundles_by_id(args.bundles) if args.bundles else {}
     orig_to_cb = (
@@ -173,23 +230,39 @@ def _cmd_record(args: argparse.Namespace) -> int:
             status = "infra_error"
             resolved: bool | None = None
         else:
-            err_text = str(row.get("error") or "")
-            if "max_iterations" in err_text or "max_steps" in err_text:
+            if statements is not None:
+                if inst_id not in statements:
+                    raise ValueError(f"missing prepared prompt for {inst_id}")
+                # The pinned fork saves the string given to Conversation.send_message as instruction.
+                issue_block = f"\n<issue_description>\n{statements[inst_id]}\n</issue_description>\n"
+                if issue_block not in (row.get("instruction") or ""):
+                    raise ValueError(f"captured instruction differs from {args.condition} prompt for {inst_id}")
+            err_parts = iter_error_texts(row)
+            err_lower = "\n".join(err_parts).lower()
+            if "max_iterations" in err_lower or "max_steps" in err_lower:
                 status = "max_steps"
-            elif "timeout" in err_text.lower():
+            elif any(k in err_lower for k in ("context_length", "context window", "context_window", "contextwindowexceeded", "maximum context")):
+                status = "context_limit"
+            elif "timeout" in err_lower:
                 status = "timeout"
-            elif err_text:
+            elif err_parts:
                 status = "crash"
             else:
                 status = "ok"
-            rep = report_by_id.get(inst_id)
-            resolved = bool(rep["resolved"]) if rep is not None and "resolved" in rep else None
+            if scores is not None and inst_id not in scores:
+                raise ValueError(f"no scored outcome for {inst_id} in {args.report}")
+            resolved = scores[inst_id] if scores is not None else None
 
-        in_tok, out_tok, longest, steps = _extract_openhands_usage(row)
+        in_tok, out_tok, longest, steps = _extract_openhands_usage(row, infra_error=infra_reason is not None)
         tool_s = extract_tool_time_s(row.get("history") or [])
         peak_mem = estimate_peak_mem_gb(args.solver, longest)
 
         bundle = bundles_by_id.get(inst_id) or bundles_by_id.get(orig_to_cb.get(inst_id, ""))
+        if args.bundles and bundle is None and infra_reason is None:
+            raise ValueError(
+                f"no bundle found for {inst_id!r} in {args.bundles} "
+                "(pass --subset if bundles use ContextBench IDs)"
+            )
         retrieval_gpu_s = bundle.gpu_s if bundle is not None else 0.0
         bundle_tokens = bundle.n_tokens if bundle is not None else 0
 
@@ -245,6 +318,7 @@ def _build_parser() -> argparse.ArgumentParser:
     rec.add_argument("--setup-s", type=float, default=0.0, help="VM / container setup seconds")
     rec.add_argument("--metrics-before", type=Path, default=None, help="Saved vLLM /metrics before task")
     rec.add_argument("--metrics-after", type=Path, default=None, help="Saved vLLM /metrics after task")
+    rec.add_argument("--prompts", type=Path, help="Prepared condition JSONL to check against the captured instruction")
     rec.add_argument("--report", type=Path, default=None, help="Official SWE-bench evaluation report JSON")
     rec.add_argument("--bundles", type=Path, default=None, help="Optional Stage 1 *.bundles.jsonl for retrieval_gpu_s")
     rec.add_argument("--subset", type=Path, default=None, help="Optional subset JSONL to map original_inst_id -> ContextBench id")

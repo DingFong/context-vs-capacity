@@ -166,3 +166,25 @@ def test_summary_csv_roundtrip(tmp_path):
     runner.write_summary(path, summary)
     (row,) = csv.DictReader(path.open())
     assert row["method"] == "a" and float(row["line_f1_mean"]) == 0.5
+
+
+def test_score_ranked_file_writes_stage2_bundles_when_requested(repo, tmp_path):
+    src, sha = repo
+    ranked = tmp_path / "stage1" / "semantic.ranked.jsonl"
+    ranked.parent.mkdir()
+    write_ranked(ranked, [
+        {"instance_id": "cb-1", "latency_s": 3.5, "gpu_s": 2.1,
+         "spans": [{"file": "frob/parser.py", "start_line": 4, "end_line": 10}]},
+    ])
+    runner.score_ranked_file(
+        ranked, fake_pool(src, sha), repos_dir=tmp_path / "repos",
+        out_dir=tmp_path / "stage1", count_tokens=WS, write_bundles=True,
+    )
+    bundles_path = tmp_path / "stage1" / "semantic.bundles.jsonl"
+    assert bundles_path.exists()
+    (bundle,) = [json.loads(l) for l in bundles_path.read_text().splitlines() if l.strip()]
+    assert bundle["instance_id"] == "cb-1"
+    assert bundle["method"] == "semantic"
+    assert bundle["gpu_s"] == 2.1
+    assert bundle["latency_s"] == 3.5
+    assert len(bundle["spans"]) == 1 and bundle["spans"][0]["content"]

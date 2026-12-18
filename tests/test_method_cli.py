@@ -85,3 +85,21 @@ def test_each_line_is_on_disk_before_the_next_issue_runs(pool_file, tmp_path):
 
     run(pool_file, tmp_path, retrieve)
     assert on_disk == [0, 1]
+
+
+def test_resume_skips_completed_issues_and_appends(pool_file, tmp_path):
+    issue = json.loads(pool_file.read_text())
+    pool_file.write_text(json.dumps(issue) + "\n" + json.dumps({**issue, "instance_id": "cb-2"}) + "\n")
+    out = tmp_path / "out" / "m.ranked.jsonl"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps({"instance_id": "cb-1", "spans": [], "latency_s": 1.0, "gpu_s": 0.5}) + "\n")
+
+    seen = []
+    run_method(
+        lambda i, repo: (seen.append(i.instance_id) or [], 2.0),
+        ["--pool", str(pool_file), "--repos-dir", str(tmp_path / "repos"), "--out", str(out), "--resume"],
+    )
+    assert seen == ["cb-2"]
+    rows = [json.loads(line) for line in out.read_text().splitlines()]
+    assert [r["instance_id"] for r in rows] == ["cb-1", "cb-2"]
+    assert [r["gpu_s"] for r in rows] == [0.5, 2.0]

@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pyarrow as pa
 import pyarrow.parquet as pq
+import pytest
 
 from cvc.bundle import Span
 from cvc.contract import validate_ranked_line
@@ -190,6 +191,44 @@ def test_output_matches_contract(make_issue, tiny_repo, to_line):
 def test_task_without_codescout_output_gets_no_spans(tiny_repo):
     issue = IssueInput("cb-x", "org__unknown-9", "org/tiny", "unused", "0" * 40, "text")
     assert make_retrieve({})(issue, tiny_repo) == ([], 0.0, 0.0)
+
+
+def _fork_output(tmp_path, walls):
+    path = tmp_path / "output.jsonl"
+    path.write_text("".join(json.dumps(
+        {"instance_id": iid, "history": [{"timestamp": "2026-12-13T10:00:00"}, {"timestamp": "2026-12-13T10:00:40"}],
+         "test_result": {"raw_prediction": "[]", "wall_time_seconds": wall}}) + "\n" for iid, wall in walls.items()))
+    return path
+
+
+def test_timing_file_gives_each_task_its_measured_gpu_seconds(tmp_path):
+    # Decision 0017 re-timing runs one task at a time and reads vLLM's /metrics before and after it, so
+    # each task has its own measured GPU-seconds. They replace the batch rate; latency stays the wall time.
+    path = _fork_output(tmp_path, {"a": 40.0, "b": 50.0})
+    timing = tmp_path / "timing.jsonl"
+    timing.write_text('{"instance_id": "a", "gpu_s": 12.0}\n{"instance_id": "b", "gpu_s": 20.5}\n')
+    assert {k: (v["latency_s"], v["gpu_s"]) for k, v in load_locations(path, timing_file=timing).items()} == {
+        "a": (40.0, 12.0), "b": (50.0, 20.5)}
+
+
+def test_timing_file_must_cover_every_task(tmp_path):
+    # A task with no measurement must stop the conversion, not keep the batch rate or become 0.
+    path = _fork_output(tmp_path, {"a": 40.0, "b": 50.0})
+    timing = tmp_path / "timing.jsonl"
+    timing.write_text('{"instance_id": "a", "gpu_s": 12.0}\n')
+    with pytest.raises(ValueError, match="b"):
+        load_locations(path, timing_file=timing)
+
+
+def test_timing_file_rejects_gpu_seconds_outside_the_task_wall_time(tmp_path):
+    # At one task at a time, the server's processing time for a task cannot exceed that task's wall
+    # time and cannot be 0 for a task that ran. Either means the measurement was attributed wrongly.
+    path = _fork_output(tmp_path, {"a": 40.0})
+    timing = tmp_path / "timing.jsonl"
+    for bad in (41.0, 0.0):
+        timing.write_text(json.dumps({"instance_id": "a", "gpu_s": bad}) + "\n")
+        with pytest.raises(ValueError, match="a"):
+            load_locations(path, timing_file=timing)
 
 
 def test_cli_latency_includes_the_agent_run(tmp_path):

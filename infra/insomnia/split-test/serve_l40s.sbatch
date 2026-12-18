@@ -50,7 +50,8 @@ hostname > "$CVC_SCRATCH/split-test/node-${SLURM_JOB_ID:-manual}.txt"
 echo "job ${SLURM_JOB_ID:-manual} solver $SOLVER model $SERVED_NAME parser $TOOL_PARSER node $(hostname) port $PORT start $(date '+%F %T')"
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader
 
+HOST="${HOST:-127.0.0.1}"
 exec "$VLLM_ENV/bin/vllm" serve "$MODEL_PATH" --served-model-name "$SERVED_NAME" \
-  --host 0.0.0.0 --port "$PORT" --dtype bfloat16 \
+  --host "$HOST" --port "$PORT" --dtype bfloat16 \
   --max-model-len 65536 --max-num-seqs 1 --seed 0 \
   --enable-auto-tool-choice --tool-call-parser "$TOOL_PARSER" ${EXTRA_ARGS:-}

@@ -1,4 +1,6 @@
 *.pdf
+!deliverables/T03_SLLM_Final_Paper.pdf
+!deliverables/T03_SLLM_Final_Presentation.pdf
 .DS_Store
 data/*
 !data/pool.jsonl

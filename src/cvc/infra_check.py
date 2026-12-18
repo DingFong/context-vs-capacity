@@ -23,7 +23,7 @@ _INFRA_ERROR_RE = re.compile(
 )
 
 
-def _iter_error_texts(row: Mapping[str, Any]) -> list[str]:
+def iter_error_texts(row: Mapping[str, Any]) -> list[str]:
     texts: list[str] = []
     err = row.get("error")
     if isinstance(err, str) and err.strip():
@@ -31,12 +31,24 @@ def _iter_error_texts(row: Mapping[str, Any]) -> list[str]:
     for ev in row.get("history") or []:
         if not isinstance(ev, Mapping):
             continue
+        if ev.get("kind") == "ConversationErrorEvent":
+            code = ev.get("code")
+            if code in ("LLM_SERVICE_UNAVAILABLE", "LLMServiceUnavailableError"):
+                texts.append("ServiceUnavailableError")
+            elif isinstance(code, str) and code.strip():
+                texts.append(code)
+            detail = ev.get("detail")
+            if isinstance(detail, str) and detail.strip():
+                texts.append(detail)
         if ev.get("observation") == "error" or ev.get("source") == "environment":
             for key in ("content", "message", "error"):
                 val = ev.get(key)
                 if isinstance(val, str) and val.strip():
                     texts.append(val)
     return texts
+
+
+_iter_error_texts = iter_error_texts
 
 
 def classify_infra_failure(
@@ -57,7 +69,7 @@ def classify_infra_failure(
         if delta["requests"] == 0:
             return "zero_vllm_requests"
 
-    for text in _iter_error_texts(row):
+    for text in iter_error_texts(row):
         m = _INFRA_ERROR_RE.search(text)
         if m:
             return f"infra_error:{m.group(1)}"

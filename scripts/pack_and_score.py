@@ -28,7 +28,7 @@ from collections import defaultdict
 from pathlib import Path
 from statistics import mean
 
-from cvc.bundle import Span, pack_bundle
+from cvc.bundle import Span, bundle_to_json, pack_bundle
 from cvc.contract import validate_ranked_line
 from cvc.stage1 import file_scores, line_scores, useful_per_token
 from cvc.tasks import Task, load_pool, make_read_lines, repo_at
@@ -59,13 +59,14 @@ def _read_ranked(ranked: Path, by_id: dict[str, Task]) -> list[dict]:
 
 def score_ranked_file(
     ranked: Path, tasks: list[Task], repos_dir: Path, out_dir: Path, count_tokens,
-    budget: int = BUDGET,
+    budget: int = BUDGET, write_bundles: bool = False,
 ) -> Path:
     """Pack and score every task in `<name>.ranked.jsonl`; return the scores path."""
     method = ranked.name.removesuffix(".ranked.jsonl")
     by_id = {t.issue.instance_id: t for t in tasks}
     lines = _read_ranked(ranked, by_id)
     rows = []
+    bundles = []
     for d in lines:
         task = by_id[d["instance_id"]]
         spans = [Span(s["file"], s["start_line"], s["end_line"]) for s in d["spans"]]
@@ -74,6 +75,8 @@ def score_ranked_file(
                 task.issue.instance_id, method, spans, make_read_lines(repo), count_tokens,
                 budget=budget, latency_s=d["latency_s"], gpu_s=d["gpu_s"],
             )
+        if write_bundles:
+            bundles.append(bundle_to_json(b))
         rows.append({
             "instance_id": b.instance_id,
             "method": method,
@@ -87,6 +90,9 @@ def score_ranked_file(
             "dropped": b.dropped,
         })
     out_dir.mkdir(parents=True, exist_ok=True)
+    if write_bundles:
+        b_out = out_dir / f"{method}.bundles.jsonl"
+        b_out.write_text("".join(json.dumps(b) + "\n" for b in bundles))
     out = out_dir / f"{method}.scores.jsonl"
     out.write_text("".join(json.dumps(r) + "\n" for r in rows))
     return out
@@ -147,6 +153,11 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--out-dir", type=Path, default=Path("runs/stage1"))
     ap.add_argument("--summary", type=Path, default=Path("reports/stage1_summary.csv"))
     ap.add_argument("--tokenizer", default=TOKENIZER)
+    ap.add_argument(
+        "--write-bundles",
+        action="store_true",
+        help="Also write <out-dir>/<method>.bundles.jsonl for Stage 2 prompt preparation.",
+    )
     args = ap.parse_args(argv)
     if not args.ranked and not args.scores:
         ap.error("give --ranked and/or --scores")
@@ -166,7 +177,10 @@ def main(argv: list[str] | None = None) -> None:
 
         tasks = load_pool()
     for ranked in args.ranked:
-        out = score_ranked_file(ranked, tasks, args.repos_dir, args.out_dir, count_tokens)
+        out = score_ranked_file(
+            ranked, tasks, args.repos_dir, args.out_dir, count_tokens,
+            write_bundles=args.write_bundles,
+        )
         rows += [json.loads(line) for line in out.read_text().splitlines()]
         print(f"{ranked.name}: scored -> {out}")
     write_summary(args.summary, summarize(rows))

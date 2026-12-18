@@ -31,10 +31,26 @@ def run_method(retrieve: Retrieve, argv: list[str] | None = None) -> None:
     ap.add_argument("--pool", type=Path, required=True)
     ap.add_argument("--repos-dir", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument(
+        "--resume",
+        action="store_true",
+        help="Append to existing --out, skipping instance_ids already written (for 3h Slurm jobs).",
+    )
     args = ap.parse_args(argv)
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    with args.out.open("w") as f:
+    done: set[str] = set()
+    if args.resume and args.out.exists():
+        for raw in args.out.read_text().splitlines():
+            if not raw.strip():
+                continue
+            prev = json.loads(raw)
+            validate_ranked_line(prev)
+            done.add(prev["instance_id"])
+    mode = "a" if (args.resume and args.out.exists()) else "w"
+    with args.out.open(mode) as f:
         for issue in load_issues(args.pool):
+            if issue.instance_id in done:
+                continue
             with repo_at(issue.repo_url, issue.base_commit, args.repos_dir) as repo:
                 start = time.perf_counter()
                 result = retrieve(issue, repo)

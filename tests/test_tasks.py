@@ -51,6 +51,8 @@ def test_gold_parsed_into_spans():
     (task,) = tasks_from_rows([row(1)])
     assert isinstance(task, Task)
     assert [(s.file, s.start_line, s.end_line) for s in task.gold] == [("a.py", 1, 2)]
+    # Spec §4.2: ignore ContextBench's noisy content field; gold is line ranges only.
+    assert [s.content for s in task.gold] == [""]
 
 
 def test_empty_gold_excluded():

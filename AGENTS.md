@@ -9,6 +9,8 @@ Codex reads this file directly; Claude Code reads it through `CLAUDE.md`. Humans
   - 0003 OpenHands harness with 3-day timebox; baseline = `tool`; BM25 Stage-1 only
   - 0004 Timed runs on one A100 80GB; Insomnia for dev/Stage 1; midpoint = plan B (midpoint scope superseded by 0011; A100 80GB superseded by 0014)
   - 0005 Environment setup shared: everyone does T1; G1 is a joint session (Byeolah drives)
+  - 0006 G1 L4 dev pilot: 65,536-token context, one sequence; 128K target and G2 unchanged
+  - 0007 Tool trajectory accounting: code lines the model saw (no search hits; head/tail of long output; clipped views remapped), deduplicated and unbudgeted per solver; `scripts/score_tool.py`
   - 0008 T13 (cost accounting) moves from Byeolah to Victor
   - 0009 CodeScout names: globals count; a missing/wrong class resolves to the one definition of that name in the file (`--strict-names` for the sensitivity check)
   - 0010 CodeScout's empty tasks score 0 in the Stage 1 mean over all 313; answered-only mean reported alongside
@@ -19,8 +21,13 @@ Codex reads this file directly; Claude Code reads it through `CLAUDE.md`. Humans
   - 0015 (proposed; superseded by 0016) If H1/H3 fail and no GCP G4 by 2026-11-22: Stage 2 = 4B only on GCP L4; 30B only as the published 45.2%
   - 0016 Timed GPU = Insomnia L40S 46 GB + GCP CPU VM via tunnel; vLLM 0.10.2 / transformers<5 / 64K ctx / max_output_tokens 4096; measurement rules fixed (supersedes 0015)
   - 0017 Re-time all four retrieval methods on all 313 tasks on the chosen card (quality and bundles stay from Stage 1); semantic index build counts per task; W1 splits run time into solver GPU / VM tool / other (card picked in 0016: Insomnia L40S)
+  - [0018](docs/decisions/0018-h6-g3-pilot-spend-cap.md) H6 and the five-task G3 pilot have a combined US$2 GCP spending cap; wait for the L40S before starting the CPU VM.
+  - [0019](docs/decisions/0019-pilot-tunnel-access.md) Ting-Feng approved a temporary, restricted tunnel key for the December 8 H6 and G3 pilot.
+  - [0020](docs/decisions/0020-one-30b-tool-task-before-grid.md) Run one 30B tool task on Django before the full grid.
+  - [0021](docs/decisions/0021-30b-django-tunnel.md) Use a restricted temporary tunnel key for that single Django run.
+  - [0022](docs/decisions/0022-no-full-grid-cap-shared-credit.md) No US$12 full-grid cap; Stage 2 spending is bounded by the team's shared course credit (total 300 per Ting-Feng).
 - **Context methods** (`src/cvc/methods/<name>.py`): implement only `retrieve(issue, repo)` and follow the file's docstring. Read only the `IssueInput` and the checked-out repo, never gold context, patches or tests. Return ranked, unbounded, repo-relative line ranges; do not truncate to the budget. When the pre-written tests in `tests/methods/test_<name>.py` report `XPASS(strict)`, delete their `pending` marker.
 - **Tests:** `uv run pytest` must stay green (network tests: `uv run pytest -m network`). Write a failing test before new behaviour.
-- **Progress:** append one line per finished task to `reports/PROGRESS.md` (task, commit, test command, result) and close the task's GitHub issue.
+- **Progress:** start a resumed session with [the progress ledger](reports/PROGRESS.md), especially its current `Next` section and latest handoff. Append one line per finished task (task, commit, test command, result) and close the task's GitHub issue with authorization.
 - **Git:** explicit `git add <paths>`; raw outputs in `runs/` (ignored), small results in `reports/`; work on a branch, merge to `main` only with passing tests.
 - **Ask first** before pushing, creating or closing issues/repos, deleting anything, or spending cloud credit.

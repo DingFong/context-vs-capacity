@@ -12,7 +12,8 @@ def validate_predictions(path: Path, expected_ids: set[str], require_all: bool =
     """Raise ValueError unless every line is a SWE-bench prediction for an expected task.
 
     `expected_ids` are SWE-bench ids (ContextBench's `original_inst_id`). An empty
-    `model_patch` is valid: the run still produced a result, scored as unresolved.
+    `model_patch` is valid for bookkeeping, but the official harness may skip it
+    instead of classifying it as unresolved. It does not establish a G1 PASS.
     An empty file and duplicate ids are errors. With `require_all`, every expected id
     must be present, so runs the converter dropped cannot silently vanish.
     """

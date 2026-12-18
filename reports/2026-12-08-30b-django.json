@@ -1,0 +1,111 @@
+{
+  "official": {
+    "total_instances": 1,
+    "submitted_instances": 1,
+    "completed_instances": 1,
+    "resolved_instances": 1,
+    "unresolved_instances": 0,
+    "empty_patch_instances": 0,
+    "error_instances": 0,
+    "completed_ids": [
+      "django__django-12419"
+    ],
+    "incomplete_ids": [],
+    "empty_patch_ids": [],
+    "submitted_ids": [
+      "django__django-12419"
+    ],
+    "resolved_ids": [
+      "django__django-12419"
+    ],
+    "unresolved_ids": [],
+    "error_ids": [],
+    "schema_version": 2
+  },
+  "run": {
+    "instance_id": "django__django-12419",
+    "solver": "30b",
+    "condition": "tool",
+    "resolved": true,
+    "status": "ok",
+    "gpu_s": 99.19995432021096,
+    "wall_s": 183.0,
+    "setup_s": 99.0,
+    "in_tokens": 773314,
+    "out_tokens": 6477,
+    "steps": 36,
+    "peak_mem_gb": 32.049462890625,
+    "retrieval_gpu_s": 0.0,
+    "bundle_tokens": 0,
+    "longest_request_tokens": 32216,
+    "tool_time_s": 14.3917236328125,
+    "prefill_gpu_s": 5.416067576035857,
+    "decode_gpu_s": 93.7838867441751,
+    "queue_s": 0.001751451287418604,
+    "serving_config": {
+      "gpu": "L40S",
+      "model": "Qwen/Qwen3-Coder-30B-A3B-Instruct-FP8",
+      "dtype": "fp8",
+      "max_model_len": 65536,
+      "max_num_seqs": 1,
+      "max_output_tokens": 4096,
+      "tool_call_parser": "qwen3_coder",
+      "vllm_version": "0.10.2",
+      "transformers_constraint": "<5",
+      "seed": 0
+    }
+  },
+  "paired_4b": {
+    "instance_id": "django__django-12419",
+    "solver": "4b",
+    "condition": "tool",
+    "resolved": true,
+    "status": "ok",
+    "gpu_s": 33.187538179103285,
+    "wall_s": 120.0,
+    "setup_s": 97.0,
+    "in_tokens": 97028,
+    "out_tokens": 2225,
+    "steps": 11,
+    "peak_mem_gb": 9.058135375976562,
+    "retrieval_gpu_s": 0.0,
+    "bundle_tokens": 0,
+    "longest_request_tokens": 10545,
+    "tool_time_s": 0.6534664630889893,
+    "prefill_gpu_s": 0.33045377768576145,
+    "decode_gpu_s": 32.857084401417524,
+    "queue_s": 0.0006078146398067474,
+    "serving_config": {
+      "gpu": "L40S",
+      "model": "Qwen/Qwen3-4B-Instruct-2507",
+      "dtype": "bfloat16",
+      "max_model_len": 65536,
+      "max_num_seqs": 1,
+      "max_output_tokens": 4096,
+      "tool_call_parser": "hermes",
+      "vllm_version": "0.10.2",
+      "transformers_constraint": "<5",
+      "seed": 0
+    },
+    "file_f1": 1.0,
+    "function_f1": 1.0,
+    "f2p_pass_rate": 1.0,
+    "f2p_passed": 1,
+    "f2p_total": 1,
+    "p2p_broken": 0,
+    "failure_type": null,
+    "memory_gpu_gib_s": 300.61721362170823,
+    "memory_wall_gib_s": 1086.9762451171873,
+    "kv_gauge_sample_count": 0,
+    "sampled_max_kv_percent": null,
+    "archive_attempt": "runs/g3/tool/django__django-12419.SdliDQ"
+  },
+  "vm": {
+    "lastStartTimestamp": "2026-12-08T09:11:06.857-08:00",
+    "lastStopTimestamp": "2026-12-08T09:18:08.220-08:00",
+    "status": "TERMINATED"
+  },
+  "uptime_s": 421.363,
+  "estimated_vm_compute_usd": 0.05005605167555555,
+  "archive_sha256": "6fd8087bcbbbeb84f11c3b6992479594ce1bad30b4dc010397ab99ad6eeee972"
+}
