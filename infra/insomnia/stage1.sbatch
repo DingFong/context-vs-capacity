@@ -37,6 +37,9 @@ if [ -n "${N_TASKS:-}" ]; then head -n "$N_TASKS" "$POOL_SRC" > "$POOL"; else cp
 
 echo "commit $(git rev-parse --short HEAD) host $(hostname) tasks $(wc -l < "$POOL") methods [$METHODS] out $OUT"
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader || true
+# Decision 0017: record the node's CPU and the CPUs this job was given, for the re-timing runs.
+echo "cpus-per-task ${SLURM_CPUS_PER_TASK:-unset}"
+lscpu || true
 
 for m in $METHODS; do
   args=(--pool "$POOL" --repos-dir "$REPOS_DIR" --out "$OUT/$m.ranked.jsonl")
