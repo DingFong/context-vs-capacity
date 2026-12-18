@@ -1,154 +1,146 @@
 # Context vs. Capacity
 
-**Scaling LLMs (Columbia, Fall 2026) — final project.** Survey + controlled experimental comparison, Theme 11 (agent systems and their cost).
+**Where should a coding agent spend its GPU time?**
 
-## This week (Oct 19–25): start here
+Team T03 · Theme 11, Agent systems and their cost · Columbia University · COMS E6998 Scaling LLMs · Fall 2026
 
-1. **Read this README and [`docs/decisions/`](docs/decisions/)** (15 min). Our Oct 9 proposal has changed: new solvers (Qwen3-4B + Qwen3-Coder-30B), one GCP A100 80GB instead of the 40GB cluster, a 313-task pool, the OpenHands harness, and BM25 replacing the ripgrep retriever. **If you disagree, comment on [#19](https://github.com/DingFong/context-vs-capacity/issues/19) by Wed Oct 21**; after that these count as team decisions. Confirm or swap the suggested owners (\*) in the Team table there too.
-2. **Check your access** and reply on [#1](https://github.com/DingFong/context-vs-capacity/issues/1): can you log in to Insomnia (course email), and did you receive GCP course credit? Whoever has credit requests the GPU quota. Claim your papers on [#17](https://github.com/DingFong/context-vs-capacity/issues/17) by Oct 21.
-3. **Start your method** (table under *Adding a context method*). That is your only coding task this week; your other tasks in the Team table come later and have their own issues.
-4. **Post your free times for the joint G1 session on [#6](https://github.com/DingFong/context-vs-capacity/issues/6).** The date is fixed once [#1](https://github.com/DingFong/context-vs-capacity/issues/1) shows who has GCP credit and that person has created the shared VM (G1 needs an x86 Linux machine with Docker, so a Mac will not do).
+On the same 50 software issues, **Qwen3-4B fixed 7 and Qwen3-Coder-30B fixed 20** when both agents started with the issue alone. The 30B agent used 3.48 times as much GPU time per attempt, but only 1.22 times as much per verified fix. Giving the 4B agent retrieved code yielded 5–6 fixes. We found no measurable improvement from retrieval in this sample.
 
-`DingFong` is Ting-Feng's GitHub account.
+[Recompute the table](#recompute-the-table) · [Repeat the experiments](docs/reproduction.md) · [Run records](reports/stage2/small/) · [Team](#team-and-contributions) · [GitHub](https://github.com/DingFong/context-vs-capacity)
 
-## What we study
+## Recompute the table
 
-A coding agent that fixes a GitHub issue spends compute in two places: **finding** the relevant code and **fixing** it. We ask: *instead of paying for a bigger solver model, is it cheaper to have cheap methods find the relevant code first and hand it to a small model?* We measure **cost per resolved task**, not just resolve rate.
-
-**Why it matters.** CodeScout (arXiv 2603.17829, Table 6) found that good context helps a small model far more than a large one (Qwen3-4B +3.8 points vs. Qwen3-Coder-30B-A3B +0.8 on SWE-bench Verified), but compared only resolve rates. Even with perfect locations the 4B stays far below the 30B (19.6% vs. 45.2%), so whether small-model-plus-context is worth it comes down to cost, which nobody has measured.
-
-**How.** Four ways to build an ≤8K-token context bundle (BM25, semantic retrieval, Aider RepoMap, the CodeScout-4B explorer), plus a baseline where the solver explores on its own and an oracle ceiling. Two solvers: Qwen3-4B-Instruct-2507 and Qwen3-Coder-30B-A3B-Instruct.
-- **Stage 1 — is the context right?** Precision/recall against human-annotated gold context (ContextBench, 313 SWE-bench Verified tasks). Cheap; carries the statistics.
-- **Stage 2 — does it get fixed, and at what cost?** The agent edits the repo; the official SWE-bench harness scores it; we log GPU-seconds, tokens and steps (50-task subset).
-
-**Data.** 313 SWE-bench Verified tasks that ContextBench annotated with gold context; Stage 2 uses 50 of them, picked in proportion to each repository. Stage 1 is cheap enough to run on all 313, while Stage 2 runs a GPU agent per task, so it gets a subset. The subset comes from inside the 313 so every Stage 2 result can be traced to its Stage 1 score (did it fail to *find* or fail to *fix*?). How it is built, why it is representative, and its limits: [`docs/data.md`](docs/data.md).
-
-Full design: [`docs/specs/2026-10-17-context-vs-capacity-design.md`](docs/specs/2026-10-17-context-vs-capacity-design.md). Why we chose what we chose: [`docs/decisions/`](docs/decisions/).
-
-## Status (Oct 19)
-
-| Done | Next |
-|---|---|
-| Design and midpoint plan; shared core (`src/cvc/`, tests green); task pool + 50-task subset; one real task run through the Stage 1 pipeline (the end-to-end G1 run has not happened yet) | GPU access (GCP quota, Insomnia); context methods (T7–T10); gate G1 (OpenHands runs one task); paper reading split |
-
-Tasks live on the **[project board](https://github.com/users/DingFong/projects/1)** (issues #1–#18 = plan tasks T1–T18). Milestones: **midpoint report Mon Nov 9**, final paper/code/talk **week of Dec 14**.
-
-## Team
-
-| Who | Owns (proposal) | Midpoint tasks |
-|---|---|---|
-| Ting-Feng Huang | Environment, common interface, CodeScout | T2–T5 core (done), T10 CodeScout, T14–T15 G2/G3, T16 `oracle-loc` |
-| Byeolah Kwon | Tool-driven baseline, which now means the `tool` condition: the solver explores with its own tools (decision 0003). BM25 replaces the proposal's ripgrep retriever as the Stage 1 keyword reference | **T6 G1 joint session (drives)**, T7 BM25*, T12 trajectory spans*, T16 `tool` runs |
-| Siri Du | Semantic retrieval, map of the field | T8 semantic retrieval, **T17 taxonomy + literature table (lead)**: this is the proposal's "Map of the Field" and references |
-| ChunYi (Victor) Tsai | Structural retrieval (RepoMap) | T9 RepoMap, T11 Stage 1 runner + Insomnia job*, T13 cost (decision 0008) |
-| Everyone | Reading, analysis, writing | **T1 own access** (Insomnia login, GCP course credit?), **T6 G1 joint session this week**, paper reading split **by Oct 21**, T18 midpoint report |
-
-\* suggested in the plan; confirm or swap on [#19](https://github.com/DingFong/context-vs-capacity/issues/19) by Oct 21.
-
-## What to read
-
-| Read | Why | Time |
-|---|---|---|
-| **This README** | goal, data, team, how to start | 10 min |
-| **[`docs/decisions/`](docs/decisions/)** | why we differ from the proposal (new solvers, task pool, shared setup). **Decided by Ting-Feng; please review and push back if you disagree** | 5 min |
-| [`docs/data.md`](docs/data.md) | how the 313/50 tasks were built, representativeness, limitations (feeds the paper's method section) | 5 min |
-| Your board issue + your method file | exactly what to build | — |
-| [`docs/specs/`](docs/specs/) design | full experiment design; the source for the paper's setup section | when you need detail |
-| [`docs/plans/`](docs/plans/) plan | step-by-step tasks; read only your own (same text as your issue) | as needed |
-| [`infra/RUNBOOK.md`](infra/RUNBOOK.md) | commands for the joint G1 session | at the session |
-| `AGENTS.md` / `CLAUDE.md` | rules for AI assistants (Claude Code, Codex, ...). Any tool, or none, works | skip |
-
-The decision records and `reports/PROGRESS.md` also document which steps were AI-assisted, which helps with the paper's required AI-tool-use statement.
-
-## Glossary
-
-| Term | Meaning |
-|---|---|
-| **Stage 1 / Stage 2** | Stage 1 checks if a method's context matches the gold code (313 tasks, no solving). Stage 2 lets a solver fix the issue and runs the hidden tests (50 tasks) |
-| **bundle** (= seed context) | the ≤8,192-token block of code a method's ranking is packed into and given to the solver |
-| **gold context** | the code a human marked as needed to fix the issue (ContextBench) |
-| **`tool`** | baseline condition: no bundle; the solver searches the repo with its own tools |
-| **`oracle`** | ceiling condition: the bundle is the gold context itself |
-| **`oracle-loc`** | CodeScout's ceiling: the prompt lists the gold file/function *names* (no code); used only to reproduce their paper |
-| **E1 / E2** | E1 = reproduce CodeScout Table 6 (`tool` vs `oracle-loc`); E2 = our main experiment (all methods × both solvers) |
-| **Insomnia** | Columbia's shared GPU cluster (Slurm jobs, no Docker, 150k-file quota). Course access comes by email; we use it for development and Stage 1 |
-| **G1 / G2 / G3** | gates before scaling up. G1: one task runs end to end and gets an official score. G2: the 30B model serves long contexts on the A100 80GB. G3: a 5-task pilot shows the full run fits the budget |
-| **T1–T18 / #1–#19** | T-numbers are plan tasks and match their issue numbers (T7 = issue #7). #19 is the proposal review |
-| **pending / xfail / `XPASS(strict)`** | pre-written tests marked "expected to fail" until your `retrieve()` exists. When they start passing, pytest reports `XPASS(strict)`: delete the `pending` marker. They are not broken tests |
-
-## Setup
-
-Requires [uv](https://docs.astral.sh/uv/) and Python 3.12 (uv installs it if missing).
+From the root of this checkout, run the following command with Python 3.12. It uses only the standard library. It reads the archived measurements locally and makes no model, network, Docker or GPU calls.
 
 ```bash
-# accept the GitHub invite first; the repo is private
-gh repo clone DingFong/context-vs-capacity && cd context-vs-capacity   # or git clone over HTTPS with your GitHub login
-uv sync                        # creates .venv with pinned versions (uv.lock)
-uv run pytest                  # offline tests, should all pass
-uv run pytest -m network       # also downloads ContextBench + tokenizers from Hugging Face
+PYTHONPATH=src python3 -m cvc.reproduce
 ```
 
-`data/pool.jsonl` (313 tasks) and `data/subset50.jsonl` (Stage 2 subset) are committed; the dataset is pinned to a fixed Hugging Face revision, so everyone sees the same tasks. Methods only ever read these issue files; gold context is used by scoring alone.
+Expect **400 attempts, 109 without scorer reports, 12.7 GPU-hours** and a separate 48-issue replication. [The reader](src/cvc/reproduce.py) matches each group to [the same 50 issues](data/subset50.jsonl), checks available SWE-bench reports and joins L40S retrieval timings by issue ID. [The cost functions](src/cvc/cost.py) calculate totals and 95% Wilson intervals. To run new inference, start with [the full experiment instructions](docs/reproduction.md).
 
-## Pipeline
+## Repair results
 
-```mermaid
-flowchart TD
-  A["<b>Task pool</b> · tasks.py<br/>issue text + repo at the base commit<br/>(gold context kept separately)"] --> B["<b>Context method</b> · yours, cvc.methods.NAME<br/>ranked, unbounded line ranges, best first"]
-  B --> C["<b>Contract check</b> · contract.py<br/>repo-relative paths, valid line numbers"]
-  C --> D["<b>Pack to 8,192 tokens</b> · bundle.py<br/>each line once at its best rank, text re-read from source, cut to fit"]
-  D --> E["<b>Stage 1 scoring</b> · stage1.py<br/>precision / recall / useful-per-token vs gold"]
-  D --> F["<b>Stage 2</b> · bundle goes into the solver's prompt<br/>(wired in after gate G1)"]
-  F --> G["<b>Prediction check</b> · predictions.py"]
-  G --> H["<b>Official SWE-bench harness</b><br/>resolved or not"]
-  P[("gold context")] -.-> E
-```
+Each agent can search the repository, edit files and run tests. The **tool** baseline starts with just the issue. Other conditions add initial context. A fix counts when the patch passes the official SWE-bench evaluation. All attempts contribute to cost, including failures.
 
-Example (`psf__requests-1142`): a method ranks `requests/models.py` 386–398 first, the packer turns its ranking into an 8K-token bundle, and Stage 1 checks it against the gold lines 332–398 in the same file. Methods never see the gold: they receive only `IssueInput` (issue text and repo), so they cannot peek at the answer.
+| Solver | Context | Fixed | Rate (95% Wilson CI) | GPU-s/attempt | GPU-s/fix |
+|---|---|---:|---:|---:|---:|
+| 4B | tool | 7/50 | 14% (7.0%–26.2%) | 64.2 | 458.3 |
+| 4B | bm25 | 6/50 | 12% (5.6%–23.8%) | 62.7 | 522.6 |
+| 4B | codescout | 5/50 | 10% (4.3%–21.4%) | 59.6 | 595.9 |
+| 4B | semantic | 5/50 | 10% (4.3%–21.4%) | 122.5 | 1,224.9 |
+| 4B | oracle-loc | 7/50 | 14% (7.0%–26.2%) | 93.2 | 666.1 |
+| 4B | oracle | 8/50 | 16% (8.3%–28.5%) | 60.8 | 380.2 |
+| 30B | tool | 20/50 | 40% (27.6%–53.8%) | 223.3 | 558.1 |
+| 30B | codescout | 20/50 | 40% (27.6%–53.8%) | 225.9 | 564.7 |
 
-## Adding a context method (T7–T10)
+**Cost per fix** equals total solver and retrieval GPU-seconds for all 50 attempts divided by verified fixes. We use the unrounded measurements. For example, semantic retrieval adds 64.9 GPU-seconds per attempt to 57.6 seconds of solver time. With only five fixes, the total cost is about 1,225 GPU-seconds per fix. BM25 uses CPU retrieval. Its CPU time does not enter this GPU metric.
 
-Your file already exists. Fill in **one function**, `retrieve(issue, repo)`, and make its tests pass. Edit only your method file and its test file. Your method's libraries are already declared: install them with `uv sync --group bm25` or `uv sync --group semantic`. RepoMap runs in its own environment, so follow the recipe in `repomap.py`. Need another library? Ask on your issue: one person updates `uv.lock`, so parallel branches don't conflict. The shared command line (`src/cvc/methods/_cli.py`) handles everything else: reading the pool, checking out each repo, timing, the contract check, and writing the output.
+**Compute used.** The eight configurations account for 11.543 solver GPU-hours plus 1.125 retrieval GPU-hours, or **12.7 GPU-hours** rounded. We charge the same per-issue search time to both CodeScout conditions to estimate what each costs when run independently. This estimates the cost of the compared methods. It excludes pilots, replication, original Stage 1 searches, server startup, reserved idle time and CPU work. It is distinct from cluster allocation time or an invoice.
 
-| Method | Owner | Edit this file | Its tests | Issue |
-|---|---|---|---|---|
-| BM25 (Stage 1 reference) | Byeolah | `src/cvc/methods/bm25.py` | `tests/methods/test_bm25.py` | #7 |
-| Semantic (Qwen3-Embedding + FAISS) | Siri | `src/cvc/methods/semantic.py` | `tests/methods/test_semantic.py` | #8 |
-| RepoMap (Aider) | Victor | `src/cvc/methods/repomap.py` | `tests/methods/test_repomap.py` | #9 |
-| CodeScout-4B | Ting-Feng | `src/cvc/methods/codescout.py` | `tests/methods/test_codescout.py` | #10 |
+**Run selection and quality checks.** The [first VM](reports/stage2/small/stage2-small.cvc-dev-cpu.tgz) supplied 4B tool, BM25 and oracle-loc. The [second VM](reports/stage2/small/stage2-small.cvc-dev-cpu-2.tgz) supplied 4B CodeScout, semantic, oracle and 30B tool. We used the [complete 30B CodeScout run](reports/stage2/small/stage2-30b-codescout.cvc-dev-cpu.tgz) from the first VM. We excluded pilot folders, repeated copies and the second VM's earlier 48-task attempt.
 
-**What `retrieve` returns:** ranked spans, best first, with no length limit, for example `[{"file": "pkg/mod.py", "start_line": 10, "end_line": 42}, ...]`. Paths are relative to the repo root; lines are 1-based and inclusive. The shared packer later cuts the list to 8,192 tokens and re-reads the text from the source, so do not truncate or paste code yourself. If your method uses a GPU, return `(spans, gpu_seconds)`.
+- All 291 available per-issue test reports agree with the corresponding outcomes. We counted 109 additional 4B attempts as unresolved. In 53 cases we confirmed there was no scorable patch. The other 56 lack raw output to verify the cause (15 tool, 26 BM25 and 15 oracle-loc).
+- The earlier 30B CodeScout run fixed 19 of 48 issues. The complete run fixed 20 of those 48. Nine outcomes changed, so similar totals can conceal different repairs. This repeat alone cannot quantify variability in all 4B conditions.
 
-**Workflow:**
-1. `git switch -c t7-bm25` (your task number and method).
-2. Read the docstring at the top of your file: what to build, which choices are yours, how to run it.
-3. Implement `retrieve`. Its tests are already written and marked `pending`. While `retrieve` raises `NotImplementedError` they count as expected failures, so `main` stays green. Once your code works, pytest reports `XPASS(strict)`, which is your cue to delete the `pending` marker. You may add more tests.
-4. Test on the tiny fixture repo (`uv run --group <name> pytest tests/methods/test_<name>.py`; semantic's model test also needs `-m "model or not model"`), then run on the real pool:
-   `uv run python -m cvc.methods.<name> --pool data/pool.jsonl --repos-dir <dir> --out runs/stage1/<name>.ranked.jsonl`
-5. Open a PR. Merge once `uv run pytest` is green.
+## Research questions and scope
 
-**Rules:** read only the `IssueInput` and the checked-out repo, never gold context or patches. Time any index building separately, in `runs/stage1/<name>.offline.json`. A method with heavy or conflicting dependencies (aider, vLLM) may run in its own environment, as long as it writes the same output format.
+An agent can spend GPU time searching a repository before it starts editing, or it can search with its own tools as it works. We measured both the code the agent received and the patches that passed the tests.
 
-## Working agreements
+1. **Cost.** How much GPU time does each configuration spend per attempt and per verified fix, including failed attempts?
+2. **Gap closed.** How much of the difference between the two tool baselines does 4B recover with extra context?
+3. **Retrieval quality.** On the same issue, does finding more expert-annotated code predict a successful repair?
 
-- **Branches:** one branch per task (`t7-bm25`, …), open a PR, merge to `main` only with `uv run pytest` green. Commit with explicit `git add <paths>`.
-- **Other tasks** (T11–T13) add new modules rather than filling in `retrieve()`; their issues name the files.
-- **AI tools** are welcome. Note significant AI help in your PR description, because the paper needs an AI-tool-use statement.
-- **Results:** raw outputs go in `runs/` (git-ignored, back them up); small summaries and gate reports go in `reports/`.
-- **Decisions** that change the spec, models, data, compute or schedule get a file in `docs/decisions/` (copy `0000-template.md`) and a line in `AGENTS.md`.
-- **Progress:** when a task is done, add one line to `reports/PROGRESS.md` (task, commit, test command, result) and close its issue.
-- **Compute:** all timed runs use one GPU type (GCP A100 80GB). Ask before spending cloud credit. On Insomnia, keep repos and environments in `/insomnia001/depts/edu/users/<UNI>` (150k-file quota, no backups).
+**Changes since the proposal.** We replaced Qwen2.5-Coder 3B/7B with the Qwen3 pair to avoid near-zero baseline rates and make comparison with CodeScout possible. We replaced ripgrep with BM25 and used OpenHands for interactive exploration. The available GPU memory and time budget led us to run the full retrieval study on 313 issues, concentrate the repair comparison on 4B, and run 30B in FP8 for both tool and CodeScout on one L40S per run. See the [solver choice](docs/decisions/0001-solver-pair.md), [repair study design](docs/decisions/0012-stage2-focused-4b-cost-study.md) and [hardware decision](docs/decisions/0016-stage2-l40s-and-measurement-rules.md).
 
-## Layout
+## Map of the field
 
-```
-src/cvc/          bundle.py (8K packing)  tasks.py (pool, repo checkout)  stage1.py (scoring)
-                  contract.py (method output check)  predictions.py (SWE-bench prediction check)
-src/cvc/methods/  _cli.py (shared command line)  bm25.py  semantic.py  repomap.py  codescout.py
-scripts/          build_pool.py
-data/             pool.jsonl, subset50.jsonl
-docs/             specs/  plans/  decisions/
-infra/            RUNBOOK.md (G1 commands)
-reports/          PROGRESS.md, gate reports, Stage 1 summaries
-tests/            unit tests, fixtures/tinyrepo, methods/ (one test file per method)
+| Research problem | Approach and representative work | What we test |
+|---|---|---|
+| How can an agent explore as it reasons? | [ReAct](https://arxiv.org/abs/2210.03629) interleaves reasoning and actions. [SWE-agent](https://arxiv.org/abs/2405.15793) designs an interface for repository work. | A solver starts with the issue and uses tools independently. |
+| How can we narrow a large repository? | [SWE-bench](https://arxiv.org/abs/2310.06770) includes lexical search. [Aider RepoMap](https://aider.chat/docs/repomap.html) ranks symbols using code relationships. [RepoGraph](https://arxiv.org/abs/2410.14684) models dependencies between lines. | Compare keyword overlap, repository structure and [embedding similarity](https://arxiv.org/abs/2506.05176). |
+| Can a separate agent locate useful code? | [CodeScout](https://arxiv.org/abs/2603.17829) trains an agent to identify files and symbols. | Charge the search agent's GPU time to the repair attempt. |
+| What counts as useful context? | [ContextBench](https://arxiv.org/abs/2602.05892) annotates relevant regions. SWE-bench executes tests on the patch. | Measure retrieval and repair separately for each issue. |
+
+## Methods and setup
+
+| Method | Initial information | Why include it | Implementation |
+|---|---|---|---|
+| Tool baseline | Issue text | Measure independent exploration at both model sizes | [OpenHands benchmark fork at 7cf83b8](https://github.com/adityasoni9998/benchmarks/tree/7cf83b841010d1cc939745a155dc53d99ff8bf22) |
+| BM25 | Keyword-ranked 40-line chunks | Test inexpensive lexical matching | [BM25Okapi](src/cvc/methods/bm25.py), rank-bm25 0.2.2 |
+| Semantic | Code chunks ranked by embedding similarity | Match related concepts with different wording | [Qwen3-Embedding-0.6B](src/cvc/methods/semantic.py), 512-token encoder limit, sentence-transformers 6.1.0 |
+| CodeScout | Source spans resolved from predicted locations | Test a separately trained search agent | [CodeScout-4B adapter](src/cvc/methods/codescout.py) and [inference settings](infra/codescout.md) |
+| RepoMap | Definitions ranked by symbol relationships | Test structural search in Stage 1 only | [RepoMap](src/cvc/methods/repomap.py), aider-chat 0.86.2 |
+| Oracle-loc / oracle | Reference patch locations / expert-selected snippets | Separate localization from the remaining repair work | [Location prompts](src/cvc/oracle_loc.py) and [snippet packing](src/cvc/bundle.py) |
+
+- **Data.** We used [313 Python issues](data/pool.jsonl) from SWE-bench Verified with ContextBench annotations. We sampled 50 proportionally by repository with seed 0. See [sampling details](docs/data.md). Retrievers receive the issue and the repository at its base commit. Only the two oracle controls use answer-derived inputs.
+- **Hardware and settings.** Each solver used one NVIDIA L40S on Columbia Insomnia. Two Google Cloud `n2-standard-8` CPU VMs split the conditions. Each ran one OpenHands agent at a time, connected to vLLM through an SSH tunnel, and evaluated patches in Docker. The solvers used BF16 (Qwen3-4B-Instruct-2507) and FP8 (Qwen3-Coder-30B-A3B-Instruct). Both used vLLM 0.10.2, PyTorch 2.8.0+cu128, Transformers 4.57.6, seed 0, one active sequence, 65,536 context tokens, 4,096 output tokens per response, up to 100 steps and one attempt per condition per issue.
+- **Retrieval.** Each bundle contains at most 8,192 tokens counted with the 4B tokenizer. CodeScout-4B ran at temperature 0.7 for up to 15 turns. The initial retrieval study used CPU for BM25 and RepoMap, an L4 for CodeScout and an A6000 for semantic search. We retained the original bundles for scoring and solver prompts. The GPU times below come from separate L40S measurements.
+- **Timing.** We measured the change in vLLM's `request_inference_time_seconds_sum` across each attempt. We measured [semantic search](reports/stage1/retime-l40s-50/semantic_report_l40s_gpu.md) and [CodeScout](reports/stage1/retime-l40s-50/codescout_report_l40s_gpu.md) separately on the same 50 issues on L40S. Semantic cost includes rebuilding the index, excluding model loading and two warm-up calls. CodeScout includes the first task of each job. The new snippets sometimes differed, so the timings estimate the cost of the original bundles.
+
+## Retrieval quality
+
+We gave each retrieval method the same 8,192-token budget. The [Stage 1 summary](reports/stage1_summary.csv) reports means over all 313 issues, with empty results scored as zero. Parentheses give 95% bootstrap intervals from 1,000 task resamples with seed 0.
+
+| Retrieval method | File F1 × 100 | Line recall (%) |
+|---|---:|---:|
+| BM25 | 13.3 (12.0–14.7) | 27.2 (23.5–31.0) |
+| RepoMap | 5.5 (4.3–7.0) | 5.5 (3.7–7.5) |
+| CodeScout | 58.7 (54.4–63.2) | 23.3 (20.0–26.5) |
+| Semantic search | 20.0 (18.2–21.7) | 48.5 (44.5–52.7) |
+
+[File F1](src/cvc/stage1.py) compares the file paths represented in the delivered snippets with the annotated file paths. A snippet from the right file can earn file credit even if it comes from the wrong function. **Line recall** counts the fraction of annotated file-and-line pairs actually present. A predicted symbol that cannot be resolved supplies no snippet.
+
+Across the 313 tasks, semantic search returned the largest share of annotated lines, while CodeScout had the highest file F1. On the 50 repair issues the [within-method correlations](https://github.com/DingFong/context-vs-capacity/blob/1e4e47120123a3834d561584cd667863d2508dfe/reports/stage2/questions.md) between line recall and 4B repair success were weak (BM25 0.16, CodeScout 0.18, semantic 0.21). These are exploratory associations with only 5–6 successes per method. The linked earlier analysis is used only for its 4B associations.
+
+## How the results compare with the literature
+
+| Measure | [CodeScout study](https://arxiv.org/pdf/2603.17829) on 500 issues | T03 | What changes |
+|---|---:|---:|---|
+| CodeScout-4B file F1 × 100 | 68.52 | 68.65 | Our 313-task score here uses raw predicted filenames and reference patch files. |
+| 4B tool → gold locations | 13.4% → 19.6% | 14% → 14% | The location gain did not appear on our 50 issues. |
+| 4B tool → learned retrieval | 13.4% → 17.2% | 14% → 10% | The paper supplied 14B explorer locations. We supplied snippets from a 4B explorer. |
+| 30B tool → learned retrieval | 45.2% → 46.0% | 40% → 40% | We used the same smaller sample, an FP8 solver and a 65,536-token window. |
+
+The [file-score comparison](reports/codescout_vs_paper.md) explains why 68.65 and 58.7 differ. Evaluating the same predictions against ContextBench's broader set of relevant files gives 63.0. Scoring only files represented in the delivered snippets gives 58.7.
+
+## Discussion
+
+The 30B tool configuration fixed 13 more issues than the 4B baseline at about 100 extra GPU-seconds per fix. For 4B, even the gold-code control closed only one of those 13 fixes. Matching names to unique definitions can include unintended code and skipping ambiguous names can omit relevant code. Even relevant code can leave the agent unable to construct a correct patch.
+
+The comparison between solvers also changes training, architecture and precision, so it cannot isolate the effect of parameter count. Results are limited to Python, 50 repair issues, one main attempt per condition and L40S timings. Future tests could vary the solver precision independently, repeat matched runs and measure whether reuse of an embedding index lowers the cost per fix.
+
+## Team and contributions
+
+| Member | UNI | GitHub | Contribution |
+|---|---|---|---|
+| Ting-Feng Huang | th3192 | [@DingFong](https://github.com/DingFong) | Designed the study, built the shared task, packing and scoring interfaces and the CodeScout adapter, and set up the L40S–GCP workflow. Ran CodeScout timing, the 4B snippet conditions and the 30B tool comparison, then checked paired outcomes and GPU costs. |
+| Byeolah Kwon | bk2833 | [@Byeolah-Kwon](https://github.com/Byeolah-Kwon) | Implemented BM25 and measured its retrieval cost. Established the OpenHands and SWE-bench evaluation path and analyzed viewed code and failure types. |
+| Siri Du | xd2179 | [@heysiridu](https://github.com/heysiridu) | Surveyed retrieval methods and evaluation benchmarks for the literature comparison. Implemented semantic retrieval and measured embedding and index construction costs on the L40S. Organized the paper and analyzed retrieval and repair results. |
+| ChunYi (Victor) Tsai | ct3316 | [@gaivic](https://github.com/gaivic) | Implemented RepoMap and the shared Stage 1 scoring runner. Ran the 4B tool, BM25 and oracle-loc conditions and the complete 30B CodeScout evaluation. |
+
+## AI tool use
+
+| Tool | Work assisted | Verification |
+|---|---|---|
+| Claude Code | Experiment design, retrieval interfaces, scripts, debugging, running jobs, result summaries and drafting the paper | Checked sample selection, prompt construction, scoring logic and measurements against fixtures, run logs and per-task results. |
+| OpenAI Codex | Code and infrastructure checks, experiment monitoring, presentation and paper editing, citation checks, this README and the offline results command | Compared original papers and model cards, independently summed per-task costs, checked scorer reports and tested deliberately corrupted inputs in isolated copies. |
+
+## Repository and submission
+
+[Data manifests](data/) define the study population. [Source](src/cvc/) implements retrieval, prompt construction and cost accounting. [Scripts](scripts/) and [infrastructure notes](infra/) describe execution. [Reports](reports/) contain the evidence. The [reproduction guide](docs/reproduction.md) separates offline analysis from new model runs.
+
+See [the submission checklist](deliverables/) for `deliverables/T03_SLLM_Final_Paper.pdf` and `deliverables/T03_SLLM_Final_Presentation.pptx` (or `.pdf`). The final files in GitHub and CourseWorks must be identical.
+
+## Licensing and citation
+
+The [MIT License](LICENSE) covers the team's original software. External code, benchmark material, model weights and data retain their respective terms. See [third-party sources and licensing](THIRD_PARTY.md) for the dataset and checkpoint details.
+
+```bibtex
+@misc{t032026context,
+  title  = {Context vs. Capacity: Where Should a Coding Agent Spend Its GPU Time?},
+  author = {Huang, Ting-Feng and Du, Siri and Kwon, Byeolah and Tsai, ChunYi},
+  year   = {2026},
+  note   = {Scaling LLMs Fall 2026 Final Project, Columbia University},
+  url    = {https://github.com/DingFong/context-vs-capacity}
+}
 ```
